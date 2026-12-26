@@ -222,7 +222,7 @@ export default function AppShell() {
         </div>
       )}
 
-      <div className="lg:pe-[268px]">
+      <div className="lg:ps-[268px]">
         {/* Topbar */}
         <header className="sticky top-0 z-30 border-b border-ink/10 bg-surface dark:border-white/10 dark:bg-surface-dark">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
