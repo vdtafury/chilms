@@ -27,7 +27,9 @@ export default function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
   const [institutions, setInstitutions] = useState<PublicInstitution[]>([]);
-  const [slug, setSlug] = useState('');
+  // CHI is the pilot tenant; institution selection will return via a different
+  // mechanism later — for now the tenant is implied.
+  const [slug, setSlug] = useState('chi');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('demo1234');
   const [showPass, setShowPass] = useState(false);
@@ -58,7 +60,8 @@ export default function LoginPage() {
     setError('');
     setLoading(true);
     try {
-      await login(override?.email || email, password, (override ? override.slug : slug) || undefined);
+      const slugToUse = override ? override.slug : slug || 'chi';
+      await login(override?.email || email, password, slugToUse || undefined);
       navigate('/app/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول');
