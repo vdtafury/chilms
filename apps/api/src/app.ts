@@ -45,6 +45,14 @@ const isAllowedOrigin = (origin?: string): boolean => {
   if (process.env.NODE_ENV !== 'production' && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
     return true;
   }
+  // Live-preview proxy hosts (Arena sandbox) — development only, never in production.
+  if (
+    process.env.NODE_ENV !== 'production' &&
+    !process.env.VERCEL &&
+    /^https:\/\/\d+-[a-z0-9]+\.e2b\.app$/.test(origin)
+  ) {
+    return true;
+  }
   return false;
 };
 
