@@ -152,8 +152,8 @@ export default function InstitutionsPage() {
             <Card key={inst.id} className="flex flex-col p-5">
               <div className="flex items-start gap-3">
                 <span
-                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-xl font-extrabold text-white"
-                  style={{ background: `linear-gradient(135deg, ${inst.theme?.primary || '#7a1b3d'}, ${inst.theme?.primaryDark || '#4e0f27'})` }}
+                  className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-xl font-extrabold text-white"
+                  style={{ backgroundColor: inst.theme?.primary || '#7a1b3d' }}
                 >
                   {inst.nameAr.trim()[0] || '؟'}
                 </span>

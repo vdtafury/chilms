@@ -3,8 +3,10 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * CHILMS design tokens — CHI Institute default theme.
- * These CSS variables are overridden at runtime per institution.
+ * CHILMS design tokens — CHI Institute theme.
+ * Direction (see docs/DESIGN.md): official, academic, quiet.
+ * Flat surfaces, hairline borders, solid color, restrained radius/motion.
+ * Institution colors are CSS variables overridden at runtime per tenant.
  */
 @theme {
   --color-primary: #7a1b3d;
@@ -17,19 +19,22 @@
 
   --font-sans: "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --shadow-card: 0 1px 2px rgb(78 15 39 / 0.05), 0 8px 24px -12px rgb(78 15 39 / 0.18);
-  --shadow-pop: 0 12px 40px -12px rgb(20 8 13 / 0.35);
+  /* Restrained shape system: large radii are capped at panel scale (12px)
+     and resting surfaces carry no shadow — borders do the separation. */
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 0.75rem;
+  --shadow-card: none;
+  --shadow-pop: 0 8px 28px -8px rgb(20 8 13 / 0.28);
 
-  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-  --animate-pop: pop 0.18s ease-out both;
+  /* Motion is functional only (dialog/toast feedback), never decorative. */
+  --animate-pop: pop 0.14s ease-out both;
+  --animate-fade-up: none;
 
-  @keyframes fade-up {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
   @keyframes pop {
-    from { opacity: 0; transform: scale(0.96) translateY(4px); }
-    to { opacity: 1; transform: scale(1) translateY(0); }
+    from { opacity: 0; transform: translateY(3px); }
+    to { opacity: 1; transform: translateY(0); }
   }
 }
 
@@ -42,10 +47,27 @@ body {
   background-color: var(--color-surface);
   color: var(--color-ink);
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 .dark body {
   background-color: var(--color-surface-dark);
+}
+
+/* One visible focus treatment for every interactive element (WCAG 2.2 AA). */
+:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* Numbers & codes stay LTR-readable */
@@ -54,7 +76,7 @@ body {
   letter-spacing: 0.01em;
 }
 
-/* Thin elegant scrollbars */
+/* Thin scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgb(122 27 61 / 0.35) transparent;
@@ -68,7 +90,7 @@ body {
   border-radius: 999px;
 }
 
-/* Reader paragraph highlights */
+/* Reader text selection */
 .reader-paper ::selection {
   background: rgb(244 142 6 / 0.35);
 }
