@@ -1,2 +1,0 @@
-ضع ملف شعار المعهد هنا باسم: logo.png
-The institute logo file goes here as: logo.png (served at /logo.png).
