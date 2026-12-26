@@ -19,6 +19,13 @@ export function setTenantId(id: number | null) {
   else localStorage.removeItem(TENANT_KEY);
 }
 
+/**
+ * Base URL for API calls. Empty = same origin (default: API serves the SPA).
+ * Set VITE_API_BASE_URL when the frontend is hosted separately (e.g. Vercel)
+ * and the API lives on another origin (e.g. Render).
+ */
+const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
+
 interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
   skipTenant?: boolean;
@@ -36,7 +43,7 @@ export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Pro
     const tenant = getTenantId();
     if (tenant) headers['x-institution-id'] = String(tenant);
   }
-  const res = await fetch(path.startsWith('/api') ? path : `/api${path}`, {
+  const res = await fetch(path.startsWith('/api') ? `${API_BASE}${path}` : `${API_BASE}/api${path}`, {
     ...init,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),

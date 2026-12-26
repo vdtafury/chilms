@@ -3,7 +3,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runMigrations } from './db/client.js';
+import { db, runMigrations } from './db/client.js';
+import { institutions } from './db/schema.js';
 import { authRouter } from './routes/auth.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { coursesRouter } from './routes/courses.js';
@@ -64,6 +65,19 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 const PORT = Number(process.env.PORT || 4000);
 
 runMigrations();
+
+// First boot on a fresh host: seed the demo data once so the app works
+// out of the box (login accounts etc.). No-op when data already exists.
+try {
+  const first = db.select({ id: institutions.id }).from(institutions).limit(1).get();
+  if (!first) {
+    console.log('Empty database — seeding demo data…');
+    await import('./db/seed.js');
+  }
+} catch (err) {
+  console.error('Auto-seed skipped:', err);
+}
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`CHILMS API listening on http://0.0.0.0:${PORT}${webDist ? ' (+ SPA)' : ' (API only — build web first)'}`);
 });
