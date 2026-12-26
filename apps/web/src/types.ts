@@ -1,7 +1,6 @@
-import type { InstitutionTheme } from './theme';
+import type { InstituteTheme } from './theme';
 
 export type Role =
-  | 'PLATFORM_SUPER_ADMIN'
   | 'INSTITUTION_ADMIN'
   | 'ACADEMIC_MANAGER'
   | 'TEACHER'
@@ -9,39 +8,23 @@ export type Role =
   | 'STUDENT'
   | 'PARENT';
 
-export type InstitutionType = 'university' | 'school' | 'training_center' | 'academy' | 'institute';
+export type InstituteType = 'institute' | 'university' | 'school' | 'training_center' | 'academy';
 
-export interface Institution {
+export interface Institute {
   id: number;
-  slug: string;
   nameAr: string;
   nameEn: string;
-  type: InstitutionType | string;
+  type: InstituteType | string;
   email: string;
   phone: string;
   address: string;
   description: string;
-  status: 'trial' | 'active' | 'suspended' | string;
-  plan: 'free' | 'pro' | 'enterprise' | string;
-  themeJson?: string;
-  theme?: InstitutionTheme;
-  createdAt: number;
-  updatedAt?: number;
-  stats?: { users: number; courses: number; students: number; teachers: number };
+  theme: InstituteTheme;
 }
 
-export interface PublicInstitution {
-  id: number;
-  slug: string;
-  nameAr: string;
-  nameEn: string;
-  type: string;
-  theme: InstitutionTheme;
-}
 
 export interface User {
   id: number;
-  institutionId: number | null;
   email: string;
   fullName: string;
   role: Role;
@@ -58,7 +41,6 @@ export type UnitKind =
 
 export interface AcademicUnit {
   id: number;
-  institutionId: number;
   parentId: number | null;
   kind: UnitKind | string;
   nameAr: string;
@@ -71,7 +53,6 @@ export interface AcademicUnit {
 
 export interface Course {
   id: number;
-  institutionId: number;
   unitId: number | null;
   teacherId: number | null;
   taId: number | null;
@@ -103,7 +84,6 @@ export interface BookChapterMeta {
 
 export interface Book {
   id: number;
-  institutionId: number;
   titleAr: string;
   titleEn: string;
   author: string;
@@ -145,7 +125,6 @@ export interface Submission {
 
 export interface Assignment {
   id: number;
-  institutionId: number;
   courseId: number;
   teacherId: number;
   titleAr: string;

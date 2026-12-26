@@ -50,7 +50,7 @@ export default function UsersPage() {
 
   const users = data || [];
   const allStudents = students || users.filter((u) => u.role === 'STUDENT');
-  const canWrite = user?.role === 'PLATFORM_SUPER_ADMIN' || user?.role === 'INSTITUTION_ADMIN' || user?.role === 'ACADEMIC_MANAGER';
+  const canWrite = user?.role === 'INSTITUTION_ADMIN' || user?.role === 'ACADEMIC_MANAGER';
 
   const filtered = useMemo(() => {
     let rows = users;
@@ -185,9 +185,9 @@ export default function UsersPage() {
             </Field>
             <Field label="الدور *">
               <Select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role, studentIds: [] })}>
-                {CREATE_ROLES.filter((r) => user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PLATFORM_SUPER_ADMIN' || r !== 'INSTITUTION_ADMIN').map((r) => (
+                {CREATE_ROLES.filter((r) => user?.role === 'INSTITUTION_ADMIN' || r !== 'INSTITUTION_ADMIN').map((r) => (
                   <option key={r} value={r}>
-                    {({ INSTITUTION_ADMIN: 'مدير المؤسسة', ACADEMIC_MANAGER: 'المدير الأكاديمي', TEACHER: 'مدرّس', TEACHING_ASSISTANT: 'معيد / مساعد تدريس', STUDENT: 'طالب', PARENT: 'ولي أمر' } as Record<string, string>)[r]}
+                    {({ INSTITUTION_ADMIN: 'مدير المعهد', ACADEMIC_MANAGER: 'المدير الأكاديمي', TEACHER: 'مدرّس', TEACHING_ASSISTANT: 'معيد / مساعد تدريس', STUDENT: 'طالب', PARENT: 'ولي أمر' } as Record<string, string>)[r]}
                   </option>
                 ))}
               </Select>

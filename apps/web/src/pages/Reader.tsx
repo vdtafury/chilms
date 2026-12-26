@@ -296,7 +296,7 @@ export default function ReaderPage() {
   const modeCfg = READER_MODES[mode];
   const paragraphs = chapter?.paragraphs || [];
   const progress = book.chapters?.length ? Math.round(((chapterIndex + 1) / book.chapters.length) * 100) : 0;
-  const canAddChapter = ['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'].includes(user?.role || '');
+  const canAddChapter = ['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'].includes(user?.role || '');
 
   return (
     <div className="animate-fade-up" style={{ color: modeCfg.ink }}>

@@ -1,5 +1,5 @@
 /**
- * Demo seed — CHI Institute as the first tenant (university use-case).
+ * Demo seed — CHI Institute (the only institute this platform serves).
  * Re-running (`npm run db:seed`) wipes and recreates the demo data.
  * Demo password for every seeded account: demo1234
  */
@@ -12,7 +12,7 @@ import {
   courses,
   enrollments,
   highlights,
-  institutions,
+  institute,
   notifications,
   parentStudents,
   submissions,
@@ -30,34 +30,22 @@ await runMigrations();
 // wipe ------------------------------------------------------------------
 for (const t of [
   highlights, notifications, submissions, assignments, bookChapters, books,
-  enrollments, parentStudents, courses, academicUnits, users, institutions,
+  enrollments, parentStudents, courses, academicUnits, users, institute,
 ]) {
   await db.delete(t);
 }
 
-// platform super admin ----------------------------------------------------
-await db.insert(users).values({
-  institutionId: null,
-  email: 'super@chilms.io',
-  passwordHash: hashPassword(PASSWORD),
-  fullName: 'مدير منصة CHILMS',
-  role: 'PLATFORM_SUPER_ADMIN',
-});
-
 // CHI institution ---------------------------------------------------------
 const chi = (await db
-  .insert(institutions)
+  .insert(institute)
   .values({
-    slug: 'chi',
     nameAr: 'معهد القاهرة العالي للهندسة وعلوم الحاسب والإدارة',
     nameEn: 'Cairo Higher Institute for Engineering, Computer Science & Management',
-    type: 'university',
+    type: 'institute',
     email: 'info@chi.edu.eg',
     phone: '+20 11 4600 0103',
     address: 'قطعة (2) – المنطقة الثانية – مركز خدمات البنفسج (2) – التجمع الأول – القاهرة الجديدة',
     description: 'معهد القاهرة العالي للهندسة وعلوم الحاسب والإدارة — التجمع الأول، القاهرة الجديدة. بداية الطريق لسوق العمل الفعلي.',
-    status: 'active',
-    plan: 'pro',
     themeJson: JSON.stringify(DEFAULT_THEME),
   })
   .returning())[0];
@@ -70,7 +58,7 @@ async function addUser(
   return (await db
     .insert(users)
     .values({
-      institutionId: chi.id, email, fullName, role,
+      email, fullName, role,
       passwordHash: hashPassword(PASSWORD), ...extra,
     })
     .returning())[0];
@@ -91,7 +79,7 @@ const adam = await addUser('adam@chi.edu', 'آدم وليد', 'STUDENT', { code:
 const mariam = await addUser('mariam@chi.edu', 'مريم خالد', 'STUDENT', { code: '2023-006' });
 const parent = await addUser('parent@chi.edu', 'هاني حسان', 'PARENT', { phone: '+20 122 345 6789' });
 
-await db.insert(parentStudents).values({ institutionId: chi.id, parentId: parent.id, studentId: omar.id });
+await db.insert(parentStudents).values({ parentId: parent.id, studentId: omar.id });
 
 // academic structure (university) ------------------------------------------
 async function addUnit(
@@ -101,7 +89,7 @@ async function addUnit(
   const parentId = parentKey ? unitIds[parentKey] : null;
   const row = (await db
     .insert(academicUnits)
-    .values({ institutionId: chi.id, parentId, kind, nameAr, code, accentColor })
+    .values({ parentId, kind, nameAr, code, accentColor })
     .returning())[0];
   unitIds[key] = row.id;
   return row;
@@ -124,8 +112,8 @@ await addUnit('sem1', null, 'semester', 'الفصل الدراسي الأول 20
 await addUnit('sem2', null, 'semester', 'الفصل الدراسي الثاني 2026/2027', '', 'S2027');
 
 // courses -------------------------------------------------------------------
-async function addCourse(data: Omit<typeof courses.$inferInsert, 'institutionId'>) {
-  return (await db.insert(courses).values({ institutionId: chi.id, ...data }).returning())[0];
+async function addCourse(data: typeof courses.$inferInsert) {
+  return (await db.insert(courses).values({ ...data }).returning())[0];
 }
 
 const cs101 = await addCourse({
@@ -166,7 +154,7 @@ const bis315 = await addCourse({
 });
 
 async function enroll(courseId: number, studentId: number) {
-  await db.insert(enrollments).values({ institutionId: chi.id, courseId, studentId });
+  await db.insert(enrollments).values({ courseId, studentId });
 }
 for (const s of [omar, nour, youssef, farida]) await enroll(cs101.id, s.id);
 for (const s of [omar, farida, mariam]) await enroll(cs205.id, s.id);
@@ -177,7 +165,7 @@ for (const s of [nour, mariam]) await enroll(bis315.id, s.id);
 
 // books + chapters ------------------------------------------------------------
 const book1 = (await db.insert(books).values({
-  institutionId: chi.id, titleAr: 'أساسيات الخوارزميات وبنية البيانات',
+  titleAr: 'أساسيات الخوارزميات وبنية البيانات',
   titleEn: 'Algorithms & Data Structures Fundamentals', author: 'د. سارة محمود',
   description: 'مدخل عملي إلى الخوارزميات وهياكل البيانات الأساسية مع أمثلة محلولة وتمارين.',
   courseId: cs205.id, coverColor: '#00c451', createdBy: teacherCs.id,
@@ -213,14 +201,14 @@ const chapters1: Array<[string, string[]]> = [
 const chapterRows: Array<{ id: number; paragraphs: string[] }> = [];
 for (const [idx, [title, paragraphs]] of chapters1.entries()) {
   const row = (await db.insert(bookChapters).values({
-    institutionId: chi.id, bookId: book1.id, titleAr: title, sortOrder: idx,
+    bookId: book1.id, titleAr: title, sortOrder: idx,
     contentJson: JSON.stringify(paragraphs),
   }).returning())[0];
   chapterRows.push({ id: row.id, paragraphs });
 }
 
 const book2 = (await db.insert(books).values({
-  institutionId: chi.id, titleAr: 'مقدمة في نظم المعلومات الإدارية',
+  titleAr: 'مقدمة في نظم المعلومات الإدارية',
   titleEn: 'Introduction to Management Information Systems', author: 'د. منى عبد الرحمن',
   description: 'كيف توظف المؤسسات التكنولوجيا والنظم لدعم اتخاذ القرار وتحسين الأداء.',
   courseId: bis210.id, coverColor: '#d80089', createdBy: teacherBis.id,
@@ -240,7 +228,7 @@ const chapters2: Array<[string, string[]]> = [
 ];
 for (const [idx, [title, paragraphs]] of chapters2.entries()) {
   await db.insert(bookChapters).values({
-    institutionId: chi.id, bookId: book2.id, titleAr: title, sortOrder: idx,
+    bookId: book2.id, titleAr: title, sortOrder: idx,
     contentJson: JSON.stringify(paragraphs),
   });
 }
@@ -252,7 +240,7 @@ for (const [idx, [title, paragraphs]] of chapters2.entries()) {
   const start = para.indexOf(phrase);
   if (start >= 0) {
     await db.insert(highlights).values({
-      institutionId: chi.id, userId: omar.id, bookId: book1.id, chapterId: chapterRows[0].id,
+      userId: omar.id, bookId: book1.id, chapterId: chapterRows[0].id,
       paragraphIndex: 0, startOffset: start, endOffset: start + phrase.length,
       text: phrase, color: '#fde047', note: 'تعريف مهم — يُحفظ للامتحان',
     });
@@ -260,11 +248,11 @@ for (const [idx, [title, paragraphs]] of chapters2.entries()) {
 }
 
 // assignments + submissions -------------------------------------------------
-async function addAssignment(data: Omit<typeof assignments.$inferInsert, 'institutionId'>) {
-  return (await db.insert(assignments).values({ institutionId: chi.id, ...data }).returning())[0];
+async function addAssignment(data: typeof assignments.$inferInsert) {
+  return (await db.insert(assignments).values({ ...data }).returning())[0];
 }
-async function addSubmission(data: Omit<typeof submissions.$inferInsert, 'institutionId'>) {
-  return (await db.insert(submissions).values({ institutionId: chi.id, ...data }).returning())[0];
+async function addSubmission(data: typeof submissions.$inferInsert) {
+  return (await db.insert(submissions).values({ ...data }).returning())[0];
 }
 
 const a1 = await addAssignment({
@@ -341,7 +329,7 @@ await addSubmission({
 
 // notifications ---------------------------------------------------------------
 async function notifyUser(userId: number, titleAr: string, bodyAr: string, type: string, link = '') {
-  await db.insert(notifications).values({ institutionId: chi.id, userId, titleAr, bodyAr, type, link });
+  await db.insert(notifications).values({ userId, titleAr, bodyAr, type, link });
 }
 await notifyUser(omar.id, 'تم تصحيح واجب: الواجب الأول', 'حصلت على 18 من 20 — راجع ملاحظات المدرس.', 'grade', '/app/grades');
 await notifyUser(teacherCs.id, 'تسليم جديد بانتظار التصحيح', 'نور الهدى سامح سلّمت: الواجب الأول', 'submission', '/app/assignments');
@@ -350,9 +338,8 @@ await notifyUser(omar.id, 'واجب جديد: الواجب الثاني', 'في 
 await notifyUser(parent.id, 'تحديث أكاديمي عن عمر حسان', 'تم تصحيح واجب مقدمة البرمجة: 18 من 20.', 'grade', '/app/grades');
 await notifyUser(admin.id, 'أهلاً بك في CHILMS', 'تم تجهيز مؤسسة CHI بنجاح. ابدأ بإعداد الهيكل الأكاديمي والمستخدمين.', 'info', '/app/structure');
 
-console.log('Seed complete — CHI Institute tenant created.');
+console.log('Seed complete — CHI Institute profile created.');
 console.log('Demo accounts (password: demo1234):');
-console.log('  super@chilms.io        PLATFORM_SUPER_ADMIN');
 console.log('  admin@chi.edu          INSTITUTION_ADMIN');
 console.log('  manager@chi.edu        ACADEMIC_MANAGER');
 console.log('  teacher.cs@chi.edu     TEACHER (CS)');

@@ -2,9 +2,7 @@ import {
   ArrowLeft,
   Award,
   BookOpen,
-  Building2,
   CheckCircle2,
-  ChevronLeft,
   ClipboardList,
   Clock,
   FileCheck2,
@@ -23,7 +21,7 @@ import {
   Button,
   Card,
   EmptyState,
-  INSTITUTION_TYPE_LABELS,
+  INSTITUTE_TYPE_LABELS,
   LoadingCenter,
   PageHeader,
   ProgressBar,
@@ -35,16 +33,15 @@ import type { DashboardStats } from '../types';
 const CHART_COLORS = ['#7a1b3d', '#f48e06', '#00c451', '#d80089', '#eab830', '#1e40af', '#059669'];
 
 export default function DashboardPage() {
-  const { user, institution, tenantId } = useAuth();
+  const { user, institute } = useAuth();
   const { data, loading, error } = useAsync<DashboardStats>(
     () => api('/dashboard/stats'),
-    [user?.role, tenantId],
+    [user?.role],
   );
 
   useEffect(() => {
-    document.title =
-      institution?.slug === 'chi' ? 'بوابة معهد القاهرة العالي | الرئيسية' : 'الرئيسية | CHILMS';
-  }, [institution?.slug]);
+    document.title = institute ? `${institute.nameAr} | الرئيسية` : 'الرئيسية | CHILMS';
+  }, [institute]);
 
   if (loading) return <LoadingCenter text="جارٍ تجهيز لوحتك…" />;
   if (error || !data) {
@@ -52,83 +49,21 @@ export default function DashboardPage() {
       <EmptyState
         icon={<Sparkles size={28} />}
         title="تعذّر تحميل اللوحة"
-        desc="قد تحتاج لاختيار مؤسسة من الشريط العلوي أولاً (لحسابات مدير المنصة)."
+        desc="حدث خطأ أثناء الاتصال بالخادم. حاول تحديث الصفحة."
       />
     );
   }
 
-  if (data.scope === 'platform') return <SuperAdminHome data={data} />;
   if (user?.role === 'STUDENT') return <StudentHome data={data} name={user.fullName} />;
   if (user?.role === 'PARENT') return <ParentHome data={data} name={user.fullName} />;
-  if (user?.role === 'TEACHER' || user?.role === 'TEACHING_ASSISTANT') return <TeacherHome data={data} name={user.fullName} institution={institution} />;
-  return <InstitutionHome data={data} name={user?.fullName || ''} />;
+  if (user?.role === 'TEACHER' || user?.role === 'TEACHING_ASSISTANT') return <TeacherHome data={data} name={user.fullName} />;
+  return <AdminHome data={data} name={user?.fullName || ''} />;
 }
 
-/* ---------------- Super Admin ---------------- */
+/* ---------------- Admin / Manager ---------------- */
 
-function SuperAdminHome({ data }: { data: DashboardStats }) {
-  const institutions: DashboardStats[] = data.institutions || [];
-  return (
-    <div className="animate-fade-up">
-      <PageHeader
-        title="لوحة المنصة العامة"
-        subtitle="نظرة شاملة على كل المؤسسات الشريكة في CHILMS"
-        actions={
-          <Link to="/app/institutions">
-            <Button>
-              <Building2 size={17} />
-              إدارة المؤسسات
-            </Button>
-          </Link>
-        }
-      />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard icon={<Building2 size={20} />} label="إجمالي المؤسسات" value={num(data.institutionsTotal)} hint={`${num(data.institutionsActive)} نشطة · ${num(data.institutionsTrial)} تجريبية`} />
-        <StatCard icon={<Users size={20} />} label="مستخدمو المنصة" value={num(data.usersTotal)} hint="عبر كل المؤسسات" color="#065f46" />
-        <StatCard icon={<GraduationCap size={20} />} label="الكورسات المنشورة" value={num(data.coursesTotal)} color="#b45309" />
-      </div>
-
-      <Card className="mt-6 overflow-hidden">
-        <div className="flex items-center justify-between border-b border-primary/10 px-5 py-4 dark:border-white/10">
-          <h2 className="font-bold text-ink dark:text-white">المؤسسات الشريكة</h2>
-          <Link to="/app/institutions" className="inline-flex items-center gap-1 text-[13px] font-bold text-primary hover:underline dark:text-accent">
-            عرض الكل <ChevronLeft size={15} />
-          </Link>
-        </div>
-        <div className="divide-y divide-primary/[0.07] dark:divide-white/[0.06]">
-          {institutions.map((inst) => (
-            <Link key={inst.id} to="/app/institutions" className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-primary/[0.03] dark:hover:bg-white/[0.03]">
-              <span
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-lg font-extrabold text-white"
-                style={{ backgroundColor: inst.theme?.primary || '#7a1b3d' }}
-              >
-                {inst.nameAr?.trim()?.[0] || '؟'}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-bold text-ink dark:text-white">{inst.nameAr}</p>
-                <p className="text-xs text-ink/50 dark:text-white/50" dir="ltr">
-                  {inst.slug} · {INSTITUTION_TYPE_LABELS[inst.type] || inst.type}
-                </p>
-              </div>
-              <Badge color={inst.status === 'active' ? '#059669' : inst.status === 'trial' ? '#b45309' : '#dc2626'}>
-                {inst.status === 'active' ? 'نشطة' : inst.status === 'trial' ? 'تجريبية' : 'موقوفة'}
-              </Badge>
-              <span className="num text-[13px] text-ink/60 dark:text-white/60">
-                {num(inst.users)} مستخدم · {num(inst.courses)} كورس
-              </span>
-            </Link>
-          ))}
-          {!institutions.length && <p className="px-5 py-8 text-center text-sm text-ink/50">لا توجد مؤسسات بعد.</p>}
-        </div>
-      </Card>
-    </div>
-  );
-}
-
-/* ---------------- Institution (Admin / Manager) ---------------- */
-
-function InstitutionHome({ data, name }: { data: DashboardStats; name: string }) {
-  const inst = data.institution;
+function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
+  const inst = data.institute;
   const enrollments: DashboardStats[] = data.enrollmentsPerCourse || [];
   const maxEnroll = Math.max(1, ...enrollments.map((e) => e.enrolledCount || 0));
   const isNew =
@@ -138,7 +73,7 @@ function InstitutionHome({ data, name }: { data: DashboardStats; name: string })
     <div className="animate-fade-up">
       {/* Welcome banner */}
       <div className="mb-6 rounded-xl border border-ink/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-white/[0.04]">
-        <p className="text-[13px] font-semibold text-primary dark:text-accent" dir="ltr">{inst?.slug?.toUpperCase()} · {INSTITUTION_TYPE_LABELS[inst?.type] || ''}</p>
+        <p className="text-[13px] font-semibold text-primary dark:text-accent">{INSTITUTE_TYPE_LABELS[inst?.type] || ''}</p>
         <h1 className="mt-1.5 text-xl font-bold text-ink sm:text-2xl dark:text-white">
           أهلاً {name.replace(/^(د\.|د |م\.)\s*/, '')}
         </h1>
@@ -245,7 +180,7 @@ function InstitutionHome({ data, name }: { data: DashboardStats; name: string })
 
 /* ---------------- Teacher / TA ---------------- */
 
-function TeacherHome({ data, name }: { data: DashboardStats; name: string; institution: unknown }) {
+function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
   const courses: DashboardStats[] = data.courses || [];
   return (
     <div className="animate-fade-up">

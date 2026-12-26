@@ -1,58 +1,57 @@
 # CHILMS — Architecture & Product Decisions
 
-> **CHILMS** is an **Institution-Agnostic, Multi-Tenant SaaS LMS**.
-> One shared core platform serves universities, schools, training centers and
-> academies. The first production tenant / pilot use-case is **CHI Institute**
-> (higher-education institute — `type = university`), but nothing in the core
-> domain is hard-coded to universities.
+> **CHILMS** is the Learning Management System of **CHI Institute**
+> (Cairo Higher Institute for Engineering, Computer Science & Management).
+> The platform is built for this single institute only — it will never serve
+> another institution. There is no multi-tenancy, no tenant picker, no
+> self-registration: users sign in with email + password, and every row in
+> the database belongs to CHI directly.
 
 ---
 
-## 1. Tenancy model (المؤسسة ≠ الهيكل الأكاديمي)
+## 1. Model (المعهد ≠ الهيكل الأكاديمي)
 
 Two concepts are deliberately separated:
 
 | Concept | Meaning | Examples |
 |---|---|---|
-| **Institution** (`institutions`) | The tenant itself: billing owner, branding, status, plan | CHI Institute, a school, a training center |
-| **Academic Structure** (`academic_units`) | The tenant's *internal* hierarchy — a generic tree whose node kinds depend on institution type | University: Faculty → Department → Program → Semester. School: Stage → Grade → Class. Center: Track → Batch → Group |
+| **Institute** (`institute`, singleton row id=1) | CHI itself: profile (name, contact, address) and theme tokens (`theme_json`) | Cairo Higher Institute… — the only institute this platform will ever serve |
+| **Academic Structure** (`academic_units`) | The institute's *internal* hierarchy — a generic tree (faculty, department, program, semester, batch…) whose node kinds the institute can shape freely | Faculty → Department → Program → Semester |
 
-Every tenant-owned row carries `institution_id`. All API queries are scoped to
-the caller's tenant (taken from the JWT), so tenants can never read each
- other's data. The **Platform Super Admin** is the only cross-tenant identity;
-tenant-scoped endpoints accept an explicit `x-institution-id` header from the
-Super Admin to operate inside a tenant.
+There are no tenant columns anywhere: no `institutions` table, no
+`institutionId` on any row, no cross-tenant identity. The institute profile
+and theme are read/written through `GET|PATCH /api/institute` (edits are
+restricted to the institute admin and academic manager).
 
-## 2. Roles (القرارات الأربعة — حُسمت)
+## 2. Roles (الأدوار)
 
-| # | Decision | Outcome |
-|---|---|---|
-| 1 | Per-institution admins? | ✅ **Yes** — Platform Super Admin (whole SaaS) + Institution Admin per tenant |
-| 2 | Core role set | `PLATFORM_SUPER_ADMIN`, `INSTITUTION_ADMIN`, `ACADEMIC_MANAGER`, `TEACHER`, `TEACHING_ASSISTANT`, `STUDENT`, `PARENT` |
-| 3 | Content ownership | ✅ Each institution manages its own courses, books and assignments independently |
-| 4 | Product model | ✅ **SaaS Self-Service**: institutions register themselves (trial) and start immediately; the platform team can also provision institutions from the Super Admin panel |
+Core role set (6):
+
+`INSTITUTION_ADMIN`, `ACADEMIC_MANAGER`, `TEACHER`, `TEACHING_ASSISTANT`, `STUDENT`, `PARENT`
 
 Permission sketch:
 
-- **Super Admin** — institutions lifecycle, platform stats. No day-to-day teaching.
-- **Institution Admin** — everything inside the tenant (users incl. admins, structure, courses, books, settings/theme).
-- **Academic Manager** — structure, users (non-admin), courses, books, reports.
+- **Institution Admin** — full control: users (incl. admins), institute profile & theme settings, structure, courses, books, reports.
+- **Academic Manager** — structure, users (non-admin), courses, books, reports; theme preview.
 - **Teacher** — own courses, assignments, grading, library content.
 - **Teaching Assistant** — grading & course follow-up for assigned courses.
 - **Student** — enrolled courses, submissions, grades, reading/highlights.
 - **Parent** — read-only view of linked students (grades, pending assignments).
 
-## 3. Shared core modules
+Sign-in is email + password only (`POST /api/auth/login`); the JWT carries
+`{ sub, role, email }` and every endpoint authorizes from the caller's role.
+
+## 3. Core modules
 
 Users & Roles · Academic Structure · Courses & Enrollments · Books &
 Resources (+ interactive reader & highlights) · Assignments · Submissions ·
-Grading · Notifications · Reports & Analytics — all tenant-scoped.
+Grading · Notifications · Reports & Analytics.
 
 ## 4. Theming (ثيم معهد CHI — الافتراضي)
 
-Institution theme tokens are stored per-tenant (`institutions.theme_json`)
-and applied as CSS variables, so any institution can re-brand without code
-changes. Defaults seeded for CHI:
+Institute theme tokens are stored in the singleton `institute.theme_json`
+and applied as CSS variables from the Settings page, so the platform can
+re-brand CHI without code changes. Defaults seeded for CHI:
 
 | Token | Value |
 |---|---|
@@ -76,7 +75,7 @@ Dark paper `#1c1619` on `#120e10`. Highlight colors: `#fde047`, `#86efac`,
 - **Web:** React + TypeScript + Vite + Tailwind CSS v4 (Arabic RTL UI).
 - **API:** Express + TypeScript (REST, JWT auth, Zod validation).
 - **DB:** PostgreSQL via Drizzle ORM everywhere. Production uses Supabase
-  (free tier is enough for the pilot); locally either the embedded PGlite
+  (free tier is enough for the institute); locally either the embedded PGlite
   server (`npm run db:local` in `apps/api`, data in `apps/api/data/pglite`)
   or `docker-compose.yml`. Migrations run automatically on boot, followed
   by a one-time demo seed when the database is empty.
@@ -85,6 +84,6 @@ Monorepo: `apps/api`, `apps/web` (npm workspaces).
 
 ## 6. Roadmap
 
-1. **Phase 0 (this build)** — multi-tenant core, CHI pilot tenant, roles, structure, courses, library + interactive reader, assignments/submissions/grading, notifications, reports, theming, self-service institution registration (trial).
-2. **Phase 1** — real file uploads (books/assignment attachments on object storage), exams/quizzes, attendance, payments/plans enforcement.
-3. **Phase 2** — per-tenant subdomains, audit log, API keys/webhooks for integrations, mobile app API hardening.
+1. **Delivered** — single-institute core for CHI: roles, structure, courses, library + interactive reader, assignments/submissions/grading, notifications, reports, theming/settings.
+2. **Next** — real file uploads (books/assignment attachments on object storage), exams/quizzes, attendance.
+3. **Later** — audit log, mobile app API hardening.

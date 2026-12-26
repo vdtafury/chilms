@@ -7,7 +7,7 @@ import { authRouter } from './routes/auth.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { coursesRouter } from './routes/courses.js';
 import { dashboardRouter } from './routes/dashboard.js';
-import { institutionsRouter, publicInstitutionsRouter } from './routes/institutions.js';
+import { instituteRouter } from './routes/institute.js';
 import { libraryRouter } from './routes/library.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { unitsRouter } from './routes/units.js';
@@ -64,12 +64,11 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'chilms-api', db: 'supabase-postgres', ts: Date.now() });
 });
 
-// Public routes (login picker + SaaS self-service registration)
-app.use('/api/institutions', publicInstitutionsRouter);
+// Public institute profile (PATCH inside the router is admin-guarded)
+app.use('/api/institute', instituteRouter);
 
 // Authenticated API
 app.use('/api/auth', authRouter);
-app.use('/api/institutions', institutionsRouter);
 app.use('/api/units', unitsRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/courses', coursesRouter);

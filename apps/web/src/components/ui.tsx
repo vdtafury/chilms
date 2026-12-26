@@ -9,13 +9,12 @@ import {
   type InputHTMLAttributes,
   type ReactNode,
 } from 'react';
-import type { InstitutionType, Role } from '../types';
+import type { InstituteType, Role } from '../types';
 
 /* ---------------- Labels ---------------- */
 
 export const ROLE_LABELS: Record<Role, string> = {
-  PLATFORM_SUPER_ADMIN: 'مدير المنصة العام',
-  INSTITUTION_ADMIN: 'مدير المؤسسة',
+  INSTITUTION_ADMIN: 'مدير المعهد',
   ACADEMIC_MANAGER: 'المدير الأكاديمي',
   TEACHER: 'مدرّس',
   TEACHING_ASSISTANT: 'معيد / مساعد تدريس',
@@ -24,7 +23,6 @@ export const ROLE_LABELS: Record<Role, string> = {
 };
 
 export const ROLE_COLORS: Record<Role, string> = {
-  PLATFORM_SUPER_ADMIN: '#4e0f27',
   INSTITUTION_ADMIN: '#7a1b3d',
   ACADEMIC_MANAGER: '#b45309',
   TEACHER: '#065f46',
@@ -33,7 +31,7 @@ export const ROLE_COLORS: Record<Role, string> = {
   PARENT: '#7c3aed',
 };
 
-export const INSTITUTION_TYPE_LABELS: Record<string, string> = {
+export const INSTITUTE_TYPE_LABELS: Record<string, string> = {
   university: 'جامعة / معهد عالٍ',
   school: 'مدرسة',
   training_center: 'مركز تدريب',
@@ -55,8 +53,8 @@ export const UNIT_KIND_LABELS: Record<string, string> = {
   cohort: 'دفعة مقيدة',
 };
 
-/** Kinds offered per institution type — the structure stays generic. */
-export function kindsForType(type: InstitutionType | string): string[] {
+/** Kinds offered for the institute's academic structure. */
+export function kindsForType(type: InstituteType | string): string[] {
   switch (type) {
     case 'school':
       return ['stage', 'grade', 'class', 'semester', 'group'];

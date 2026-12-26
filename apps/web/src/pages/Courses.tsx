@@ -28,7 +28,7 @@ const emptyForm = {
 };
 
 export default function CoursesPage() {
-  const { user, institution } = useAuth();
+  const { user, institute } = useAuth();
   const toast = useToast();
   const { data, loading, reload } = useAsync<Course[]>(() => api('/courses'));
   const { data: allUsers } = useAsync<User[]>(() => api('/users'));
@@ -54,8 +54,8 @@ export default function CoursesPage() {
   const students = users.filter((u) => u.role === 'STUDENT' && u.status === 'active');
   const unitList = units || [];
 
-  const canCreate = ['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER'].includes(user?.role || '');
-  const canManageRoster = ['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'].includes(user?.role || '');
+  const canCreate = ['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER'].includes(user?.role || '');
+  const canManageRoster = ['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'].includes(user?.role || '');
 
   const filtered = useMemo(() => {
     let rows = courses;
@@ -160,7 +160,7 @@ export default function CoursesPage() {
     <div className="animate-fade-up">
       <PageHeader
         title={user?.role === 'TEACHER' || user?.role === 'TEACHING_ASSISTANT' ? 'كورساتي' : 'كورسات المؤسسة'}
-        subtitle={`${institution?.nameAr || ''} — ${num(filtered.length)} كورس معروض`}
+        subtitle={`${institute?.nameAr || ''} — ${num(filtered.length)} كورس معروض`}
         actions={
           canCreate && (
             <Button onClick={openCreate}>

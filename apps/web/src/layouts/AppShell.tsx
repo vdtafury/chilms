@@ -1,7 +1,6 @@
 import {
   BarChart3,
   Bell,
-  Building2,
   ClipboardList,
   GraduationCap,
   LayoutDashboard,
@@ -19,8 +18,6 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Avatar, ROLE_LABELS } from '../components/ui';
-import { applyTheme, CHI_THEME } from '../theme';
-import type { Institution } from '../types';
 
 interface NavItem {
   to: string;
@@ -28,7 +25,7 @@ interface NavItem {
   icon: ReactNode;
 }
 
-function navForRole(role: string, tenantId: number | null = null): NavItem[] {
+function navForRole(role: string): NavItem[] {
   const dash = { to: '/app/dashboard', label: 'الرئيسية', icon: <LayoutDashboard size={19} /> };
   const notif = { to: '/app/notifications', label: 'الإشعارات', icon: <Bell size={19} /> };
   const structure = { to: '/app/structure', label: 'الهيكل الأكاديمي', icon: <Network size={19} /> };
@@ -37,13 +34,9 @@ function navForRole(role: string, tenantId: number | null = null): NavItem[] {
   const assignments = { to: '/app/assignments', label: 'الواجبات والتصحيح', icon: <ClipboardList size={19} /> };
   const library = { to: '/app/library', label: 'المكتبة', icon: <Library size={19} /> };
   const reports = { to: '/app/reports', label: 'التقارير والتحليلات', icon: <BarChart3 size={19} /> };
-  const settings = { to: '/app/settings', label: 'إعدادات المؤسسة', icon: <Settings size={19} /> };
-  const institutions = { to: '/app/institutions', label: 'المؤسسات الشريكة', icon: <Building2 size={19} /> };
+  const settings = { to: '/app/settings', label: 'إعدادات المعهد', icon: <Settings size={19} /> };
 
   switch (role) {
-    case 'PLATFORM_SUPER_ADMIN':
-      // Acting inside a selected tenant — full institution-admin navigation.
-      return tenantId ? [dash, institutions, structure, users, courses, assignments, library, reports, settings, notif] : [dash, institutions, notif];
     case 'INSTITUTION_ADMIN':
       return [dash, structure, users, courses, assignments, library, reports, settings, notif];
     case 'ACADEMIC_MANAGER':
@@ -74,11 +67,10 @@ function navForRole(role: string, tenantId: number | null = null): NavItem[] {
 }
 
 export default function AppShell() {
-  const { user, institution, logout, tenantId, selectTenant } = useAuth();
+  const { user, institute, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [dark, setDark] = useState(() => localStorage.getItem('chilms_dark') === '1');
   const [unread, setUnread] = useState(0);
-  const [institutions, setInstitutions] = useState<Institution[]>([]);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -105,37 +97,12 @@ export default function AppShell() {
     };
   }, [location.pathname]);
 
-  useEffect(() => {
-    if (user?.role === 'PLATFORM_SUPER_ADMIN') {
-      api<Institution[]>('/institutions')
-        .then(setInstitutions)
-        .catch(() => {});
-    }
-  }, [user?.role]);
-
-  // Super admin: entering a tenant applies its branding.
-  useEffect(() => {
-    if (user?.role === 'PLATFORM_SUPER_ADMIN' && tenantId) {
-      const inst = institutions.find((i) => i.id === tenantId);
-      if (inst?.theme) applyTheme(inst.theme);
-    }
-    if (user?.role === 'PLATFORM_SUPER_ADMIN' && !tenantId) applyTheme(CHI_THEME);
-  }, [tenantId, institutions, user?.role]);
-
   if (!user) return null;
-  const items = navForRole(user.role, user.role === 'PLATFORM_SUPER_ADMIN' ? tenantId : null);
+  const items = navForRole(user.role);
 
-  const activeTenant =
-    user.role === 'PLATFORM_SUPER_ADMIN'
-      ? institutions.find((i) => i.id === tenantId) || null
-      : institution;
-  const isCHI = activeTenant?.slug === 'chi';
-  const brandTitle = isCHI ? 'معهد القاهرة العالي' : activeTenant ? activeTenant.nameAr : 'CHILMS';
-  const brandSubtitle = isCHI
-    ? 'للهندسة وعلوم الحاسب والإدارة'
-    : activeTenant
-      ? ROLE_LABELS[user.role]
-      : 'منصة CHILMS العامة';
+  const instWords = (institute?.nameAr || 'معهد القاهرة العالي').split(' ');
+  const brandTitle = instWords.slice(0, 3).join(' ');
+  const brandSubtitle = instWords.slice(3).join(' ') || ROLE_LABELS[user.role];
 
   const sidebar = (
     <div className="flex h-full flex-col">
@@ -233,27 +200,6 @@ export default function AppShell() {
             >
               <Menu size={20} />
             </button>
-
-            {user.role === 'PLATFORM_SUPER_ADMIN' && (
-              <label className="flex items-center gap-2 text-sm">
-                <span className="hidden font-semibold text-ink/65 sm:block dark:text-white/65">
-                  العمل داخل مؤسسة:
-                </span>
-                <select
-                  value={tenantId ? String(tenantId) : ''}
-                  onChange={(e) => selectTenant(e.target.value ? Number(e.target.value) : null)}
-                  className="min-h-[42px] max-w-[230px] rounded-lg border border-ink/20 bg-white px-3 py-2 text-sm font-semibold text-ink outline-none focus:border-primary dark:border-white/20 dark:bg-white/[0.06] dark:text-white"
-                  aria-label="اختيار المؤسسة للعمل داخلها"
-                >
-                  <option value="">— المنصة كاملة —</option>
-                  {institutions.map((i) => (
-                    <option key={i.id} value={i.id}>
-                      {i.nameAr}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
 
             <div className="ms-auto flex items-center gap-1">
               <button

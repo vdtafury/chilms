@@ -51,7 +51,7 @@ function buildTree(units: AcademicUnit[]): TreeNode[] {
 const emptyForm = { parentId: '' as string, kind: 'department', nameAr: '', nameEn: '', code: '', accentColor: '#7a1b3d' };
 
 export default function StructurePage() {
-  const { user, institution } = useAuth();
+  const { user, institute } = useAuth();
   const toast = useToast();
   const { data, loading, reload } = useAsync<AcademicUnit[]>(() => api('/units'));
   const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
@@ -64,8 +64,8 @@ export default function StructurePage() {
 
   const units = data || [];
   const tree = useMemo(() => buildTree(units), [units]);
-  const canWrite = user?.role === 'PLATFORM_SUPER_ADMIN' || user?.role === 'INSTITUTION_ADMIN' || user?.role === 'ACADEMIC_MANAGER';
-  const kinds = kindsForType(institution?.type || 'university');
+  const canWrite = user?.role === 'INSTITUTION_ADMIN' || user?.role === 'ACADEMIC_MANAGER';
+  const kinds = kindsForType(institute?.type || 'institute');
 
   const openCreate = (parent?: AcademicUnit) => {
     setEditing(null);
@@ -180,7 +180,7 @@ export default function StructurePage() {
     <div className="animate-fade-up">
       <PageHeader
         title="الهيكل الأكاديمي"
-        subtitle={`الهيكل الداخلي لمؤسستك (${UNIT_KIND_LABELS[kinds[0]] ? '' : ''}${institution?.nameAr || ''}) — منفصل تماماً عن تعريف المؤسسة نفسها ويمكن تعديله بحرية`}
+        subtitle={`الهيكل الأكاديمي الداخلي للمعهد (${institute?.nameAr || ''}) — يمكنك تعديله بحرية بما يناسب الأقسام والبرامج`}
         actions={
           canWrite && (
             <Button onClick={() => openCreate()}>

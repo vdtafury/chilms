@@ -6,7 +6,6 @@ import AssignmentsPage from './pages/Assignments';
 import CoursesPage from './pages/Courses';
 import DashboardPage from './pages/Dashboard';
 import GradesPage from './pages/Grades';
-import InstitutionsPage from './pages/Institutions';
 import LibraryPage from './pages/Library';
 import LoginPage from './pages/Login';
 import NotificationsPage from './pages/Notifications';
@@ -48,17 +47,9 @@ export default function App() {
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard" element={<DashboardPage />} />
         <Route
-          path="institutions"
-          element={
-            <RequireRole roles={['PLATFORM_SUPER_ADMIN']}>
-              <InstitutionsPage />
-            </RequireRole>
-          }
-        />
-        <Route
           path="structure"
           element={
-            <RequireRole roles={['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER']}>
+            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER']}>
               <StructurePage />
             </RequireRole>
           }
@@ -66,7 +57,7 @@ export default function App() {
         <Route
           path="users"
           element={
-            <RequireRole roles={['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT']}>
+            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT']}>
               <UsersPage />
             </RequireRole>
           }
@@ -75,7 +66,7 @@ export default function App() {
         <Route
           path="assignments"
           element={
-            <RequireRole roles={['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT', 'STUDENT']}>
+            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT', 'STUDENT']}>
               <AssignmentsPage />
             </RequireRole>
           }
@@ -93,7 +84,7 @@ export default function App() {
         <Route
           path="reports"
           element={
-            <RequireRole roles={['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER']}>
+            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER']}>
               <ReportsPage />
             </RequireRole>
           }
@@ -101,7 +92,7 @@ export default function App() {
         <Route
           path="settings"
           element={
-            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'PLATFORM_SUPER_ADMIN']}>
+            <RequireRole roles={['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER']}>
               <SettingsPage />
             </RequireRole>
           }

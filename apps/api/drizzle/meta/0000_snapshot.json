@@ -1,5 +1,5 @@
 {
-  "id": "662dd1a8-3e93-4502-8537-537ecf8fa420",
+  "id": "b7d3db52-7435-4ef0-aef7-2c6aba1a245e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -12,12 +12,6 @@
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         },
         "parent_id": {
@@ -97,12 +91,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "course_id": {
           "name": "course_id",
           "type": "integer",
@@ -172,12 +160,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "book_id": {
           "name": "book_id",
           "type": "integer",
@@ -227,12 +209,6 @@
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         },
         "title_ar": {
@@ -310,12 +286,6 @@
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         },
         "unit_id": {
@@ -429,12 +399,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "course_id": {
           "name": "course_id",
           "type": "integer",
@@ -492,12 +456,6 @@
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         },
         "user_id": {
@@ -571,20 +529,14 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.institutions": {
-      "name": "institutions",
+    "public.institute": {
+      "name": "institute",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "slug": {
-          "name": "slug",
-          "type": "text",
-          "primaryKey": false,
           "notNull": true
         },
         "name_ar": {
@@ -605,7 +557,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "default": "'university'"
+          "default": "'institute'"
         },
         "email": {
           "name": "email",
@@ -635,20 +587,6 @@
           "notNull": true,
           "default": "''"
         },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'trial'"
-        },
-        "plan": {
-          "name": "plan",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'free'"
-        },
         "theme_json": {
           "name": "theme_json",
           "type": "text",
@@ -672,15 +610,7 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "institutions_slug_unique": {
-          "name": "institutions_slug_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "slug"
-          ]
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -694,12 +624,6 @@
           "type": "serial",
           "primaryKey": true,
           "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         },
         "user_id": {
           "name": "user_id",
@@ -766,12 +690,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
         "parent_id": {
           "name": "parent_id",
           "type": "integer",
@@ -829,12 +747,6 @@
           "name": "id",
           "type": "serial",
           "primaryKey": true,
-          "notNull": true
-        },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
           "notNull": true
         },
         "assignment_id": {
@@ -942,12 +854,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "institution_id": {
-          "name": "institution_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
         "email": {
           "name": "email",
           "type": "text",
@@ -1006,32 +912,18 @@
           "notNull": true
         }
       },
-      "indexes": {
-        "users_institution_email_idx": {
-          "name": "users_institution_email_idx",
-          "columns": [
-            {
-              "expression": "institution_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "email",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "users_email_unique": {
+          "name": "users_email_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "email"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

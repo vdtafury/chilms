@@ -2,7 +2,7 @@
   "name": "chilms",
   "private": true,
   "version": "0.1.0",
-  "description": "CHILMS — Institution-Agnostic Multi-Tenant Learning Management System (SaaS). First tenant: CHI Institute (University).",
+  "description": "CHILMS — Learning Management System for CHI Institute (Cairo Higher Institute for Engineering, Computer Science & Management).",
   "workspaces": [
     "apps/api",
     "apps/web"
