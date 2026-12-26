@@ -1,7 +1,7 @@
-import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { bigint, integer, pgTable, real, serial, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 /**
- * CHILMS database schema.
+ * CHILMS database schema (PostgreSQL — Supabase in production).
  *
  * Multi-tenancy rule: every tenant-owned table carries `institutionId`.
  * The API always scopes queries by the caller's institutionId (from JWT),
@@ -10,15 +10,18 @@ import { integer, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlit
  * `institution` (the tenant) is intentionally separated from
  * `academicUnits` (the tenant's internal hierarchy), whose `kind` values
  * depend on the institution type (university / school / training center...).
+ *
+ * Timestamps are stored as epoch milliseconds in bigint columns and
+ * mapped to TS `number` (mode: 'number') so application code stays simple.
  */
 
 const ts = (name: string) =>
-  integer(name, { mode: 'number' })
+  bigint(name, { mode: 'number' })
     .notNull()
     .$defaultFn(() => Date.now());
 
-export const institutions = sqliteTable('institutions', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const institutions = pgTable('institutions', {
+  id: serial('id').primaryKey(),
   slug: text('slug').notNull().unique(),
   nameAr: text('name_ar').notNull(),
   nameEn: text('name_en').notNull().default(''),
@@ -37,10 +40,10 @@ export const institutions = sqliteTable('institutions', {
   updatedAt: ts('updated_at'),
 });
 
-export const users = sqliteTable(
+export const users = pgTable(
   'users',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     // null => platform-level identity (Super Admin only)
     institutionId: integer('institution_id'),
     email: text('email').notNull(),
@@ -58,8 +61,8 @@ export const users = sqliteTable(
   (t) => [uniqueIndex('users_institution_email_idx').on(t.institutionId, t.email)],
 );
 
-export const academicUnits = sqliteTable('academic_units', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const academicUnits = pgTable('academic_units', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   parentId: integer('parent_id'),
   // faculty | department | program | semester | stage | grade | class |
@@ -74,8 +77,8 @@ export const academicUnits = sqliteTable('academic_units', {
   updatedAt: ts('updated_at'),
 });
 
-export const courses = sqliteTable('courses', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const courses = pgTable('courses', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   unitId: integer('unit_id'),
   teacherId: integer('teacher_id'),
@@ -93,10 +96,10 @@ export const courses = sqliteTable('courses', {
   updatedAt: ts('updated_at'),
 });
 
-export const enrollments = sqliteTable(
+export const enrollments = pgTable(
   'enrollments',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     institutionId: integer('institution_id').notNull(),
     courseId: integer('course_id').notNull(),
     studentId: integer('student_id').notNull(),
@@ -105,10 +108,10 @@ export const enrollments = sqliteTable(
   (t) => [uniqueIndex('enrollments_course_student_idx').on(t.courseId, t.studentId)],
 );
 
-export const parentStudents = sqliteTable(
+export const parentStudents = pgTable(
   'parent_students',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     institutionId: integer('institution_id').notNull(),
     parentId: integer('parent_id').notNull(),
     studentId: integer('student_id').notNull(),
@@ -117,8 +120,8 @@ export const parentStudents = sqliteTable(
   (t) => [uniqueIndex('parent_students_idx').on(t.parentId, t.studentId)],
 );
 
-export const books = sqliteTable('books', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const books = pgTable('books', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   titleAr: text('title_ar').notNull(),
   titleEn: text('title_en').notNull().default(''),
@@ -131,8 +134,8 @@ export const books = sqliteTable('books', {
   updatedAt: ts('updated_at'),
 });
 
-export const bookChapters = sqliteTable('book_chapters', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const bookChapters = pgTable('book_chapters', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   bookId: integer('book_id').notNull(),
   titleAr: text('title_ar').notNull(),
@@ -142,8 +145,8 @@ export const bookChapters = sqliteTable('book_chapters', {
   createdAt: ts('created_at'),
 });
 
-export const highlights = sqliteTable('highlights', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const highlights = pgTable('highlights', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   userId: integer('user_id').notNull(),
   bookId: integer('book_id').notNull(),
@@ -157,23 +160,23 @@ export const highlights = sqliteTable('highlights', {
   createdAt: ts('created_at'),
 });
 
-export const assignments = sqliteTable('assignments', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const assignments = pgTable('assignments', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id').notNull(),
   courseId: integer('course_id').notNull(),
   teacherId: integer('teacher_id').notNull(),
   titleAr: text('title_ar').notNull(),
   description: text('description').notNull().default(''),
-  dueAt: integer('due_at', { mode: 'number' }).notNull(),
+  dueAt: bigint('due_at', { mode: 'number' }).notNull(),
   maxScore: integer('max_score').notNull().default(100),
   createdAt: ts('created_at'),
   updatedAt: ts('updated_at'),
 });
 
-export const submissions = sqliteTable(
+export const submissions = pgTable(
   'submissions',
   {
-    id: integer('id').primaryKey({ autoIncrement: true }),
+    id: serial('id').primaryKey(),
     institutionId: integer('institution_id').notNull(),
     assignmentId: integer('assignment_id').notNull(),
     studentId: integer('student_id').notNull(),
@@ -184,14 +187,14 @@ export const submissions = sqliteTable(
     score: real('score'),
     feedback: text('feedback').notNull().default(''),
     submittedAt: ts('submitted_at'),
-    gradedAt: integer('graded_at', { mode: 'number' }),
+    gradedAt: bigint('graded_at', { mode: 'number' }),
     gradedBy: integer('graded_by'),
   },
   (t) => [uniqueIndex('submissions_assignment_student_idx').on(t.assignmentId, t.studentId)],
 );
 
-export const notifications = sqliteTable('notifications', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
+export const notifications = pgTable('notifications', {
+  id: serial('id').primaryKey(),
   institutionId: integer('institution_id'),
   userId: integer('user_id').notNull(),
   titleAr: text('title_ar').notNull(),

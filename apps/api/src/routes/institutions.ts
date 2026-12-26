@@ -40,20 +40,20 @@ const createSchema = z.object({
   }),
 });
 
-function uniqueSlug(base: string) {
+async function uniqueSlug(base: string) {
   let slug = slugify(base);
   let i = 2;
-  while (db.select().from(institutions).where(eq(institutions.slug, slug)).get()) {
+  while ((await db.select().from(institutions).where(eq(institutions.slug, slug)).limit(1))[0]) {
     slug = `${slugify(base)}-${i++}`;
   }
   return slug;
 }
 
-function createInstitution(input: z.infer<typeof createSchema>, forceStatus?: string) {
-  const slug = uniqueSlug(input.nameEn || input.nameAr);
+async function createInstitution(input: z.infer<typeof createSchema>, forceStatus?: string) {
+  const slug = await uniqueSlug(input.nameEn || input.nameAr);
   const theme = THEME_PRESETS[input.themePreset] || DEFAULT_THEME;
-  return db.transaction((tx) => {
-    const inst = tx
+  return await db.transaction(async (tx) => {
+    const inst = (await tx
       .insert(institutions)
       .values({
         slug,
@@ -68,10 +68,9 @@ function createInstitution(input: z.infer<typeof createSchema>, forceStatus?: st
         status: forceStatus || input.status,
         themeJson: JSON.stringify(theme),
       })
-      .returning()
-      .get();
+      .returning())[0];
 
-    const admin = tx
+    const admin = (await tx
       .insert(users)
       .values({
         institutionId: inst.id,
@@ -81,17 +80,16 @@ function createInstitution(input: z.infer<typeof createSchema>, forceStatus?: st
         role: 'INSTITUTION_ADMIN',
         phone: input.admin.phone,
       })
-      .returning()
-      .get();
+      .returning())[0];
 
     return { institution: inst, admin };
   });
 }
 
-function withStats(inst: typeof institutions.$inferSelect) {
-  const usersCount = db.select({ c: count() }).from(users).where(eq(users.institutionId, inst.id)).get()?.c ?? 0;
-  const coursesCount = db.select({ c: count() }).from(courses).where(eq(courses.institutionId, inst.id)).get()?.c ?? 0;
-  const allUsers = db.select({ role: users.role }).from(users).where(eq(users.institutionId, inst.id)).all();
+async function withStats(inst: typeof institutions.$inferSelect) {
+  const usersCount = (await db.select({ c: count() }).from(users).where(eq(users.institutionId, inst.id)).limit(1))[0]?.c ?? 0;
+  const coursesCount = (await db.select({ c: count() }).from(courses).where(eq(courses.institutionId, inst.id)).limit(1))[0]?.c ?? 0;
+  const allUsers = await db.select({ role: users.role }).from(users).where(eq(users.institutionId, inst.id));
   return {
     ...inst,
     theme: safeParseTheme(inst.themeJson),
@@ -113,8 +111,8 @@ export function safeParseTheme(json: string | null | undefined) {
 }
 
 /** Public: active institutions for the login picker (no auth). */
-publicInstitutionsRouter.get('/public', (_req, res) => {
-  const rows = db.select().from(institutions).all().filter((i) => i.status !== 'suspended');
+publicInstitutionsRouter.get('/public', async (_req, res) => {
+  const rows = (await db.select().from(institutions)).filter((i) => i.status !== 'suspended');
   res.json(
     rows.map((i) => ({
       id: i.id,
@@ -128,11 +126,11 @@ publicInstitutionsRouter.get('/public', (_req, res) => {
 });
 
 /** Public self-service registration (SaaS): creates a *trial* institution + its admin. */
-publicInstitutionsRouter.post('/register', (req, res) => {
+publicInstitutionsRouter.post('/register', async (req, res) => {
   const parsed = createSchema.safeParse({ ...req.body, status: 'trial', plan: req.body?.plan || 'free' });
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   try {
-    const { institution, admin } = createInstitution(parsed.data, 'trial');
+    const { institution, admin } = await createInstitution(parsed.data, 'trial');
     res.status(201).json({
       message: 'تم إنشاء مؤسستك بنجاح (تجريبي). يمكنك تسجيل الدخول الآن بحساب المدير.',
       institution: { id: institution.id, slug: institution.slug, nameAr: institution.nameAr, status: institution.status },
@@ -147,30 +145,30 @@ publicInstitutionsRouter.post('/register', (req, res) => {
 // --- Authenticated (Super Admin manages all; institution admin manages own) ---
 institutionsRouter.use(authMw);
 
-institutionsRouter.get('/', requireRoles('PLATFORM_SUPER_ADMIN'), (_req, res) => {
-  res.json(db.select().from(institutions).all().map(withStats));
+institutionsRouter.get('/', requireRoles('PLATFORM_SUPER_ADMIN'), async (_req, res) => {
+  res.json((await db.select().from(institutions)).map(withStats));
 });
 
-institutionsRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN'), (req, res) => {
+institutionsRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN'), async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   try {
-    const { institution, admin } = createInstitution(parsed.data);
-    res.status(201).json({ institution: withStats(institution), adminEmail: admin.email });
+    const { institution, admin } = await createInstitution(parsed.data);
+    res.status(201).json({ institution: await withStats(institution), adminEmail: admin.email });
   } catch {
     res.status(400).json({ error: 'تعذر إنشاء المؤسسة — قد يكون البريد مستخدماً مسبقاً' });
   }
 });
 
-institutionsRouter.get('/:id', (req, res) => {
+institutionsRouter.get('/:id', async (req, res) => {
   const id = Number(req.params.id);
   const isSelf = req.user?.role !== 'PLATFORM_SUPER_ADMIN' && req.user?.institutionId === id;
   if (req.user?.role !== 'PLATFORM_SUPER_ADMIN' && !isSelf) {
     return res.status(403).json({ error: 'ليس لديك صلاحية الوصول لهذه المؤسسة' });
   }
-  const inst = db.select().from(institutions).where(eq(institutions.id, id)).get();
+  const inst = (await db.select().from(institutions).where(eq(institutions.id, id)).limit(1))[0];
   if (!inst) return res.status(404).json({ error: 'المؤسسة غير موجودة' });
-  res.json(withStats(inst));
+  res.json(await withStats(inst));
 });
 
 const patchSchema = z.object({
@@ -186,7 +184,7 @@ const patchSchema = z.object({
   theme: themeSchema.optional(),
 });
 
-institutionsRouter.patch('/:id', (req, res) => {
+institutionsRouter.patch('/:id', async (req, res) => {
   const id = Number(req.params.id);
   const isSelfAdmin = req.user?.institutionId === id && req.user?.role === 'INSTITUTION_ADMIN';
   if (req.user?.role !== 'PLATFORM_SUPER_ADMIN' && !isSelfAdmin) {
@@ -194,7 +192,7 @@ institutionsRouter.patch('/:id', (req, res) => {
   }
   const parsed = patchSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
-  const inst = db.select().from(institutions).where(eq(institutions.id, id)).get();
+  const inst = (await db.select().from(institutions).where(eq(institutions.id, id)).limit(1))[0];
   if (!inst) return res.status(404).json({ error: 'المؤسسة غير موجودة' });
 
   // Institution admins cannot change plan/status/type of their own tenant.
@@ -206,6 +204,6 @@ institutionsRouter.patch('/:id', (req, res) => {
     if (type) patch.type = type;
   }
   if (theme) patch.themeJson = JSON.stringify({ ...safeParseTheme(inst.themeJson), ...theme });
-  const updated = db.update(institutions).set(patch).where(eq(institutions.id, id)).returning().get();
-  res.json(withStats(updated));
+  const updated = (await db.update(institutions).set(patch).where(eq(institutions.id, id)).returning())[0];
+  res.json(await withStats(updated));
 });

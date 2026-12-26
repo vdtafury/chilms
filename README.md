@@ -113,14 +113,19 @@ docker-compose.yml        — PostgreSQL لبيئة الإنتاج
 
 ## النشر (Deployment)
 
-> الواجهة لوحدها على Vercel مش كفاية: الـ API لازم يتنشر على استضافة Node، والواجهة تتوجه له بمتغير `VITE_API_BASE_URL`.
+قاعدة البيانات PostgreSQL (Supabase في الإنتاج). الواجهة لوحدها على Vercel مش كفاية: الـ API لازم يتنشر على استضافة Node، والواجهة تتوجه له بمتغير `VITE_API_BASE_URL`.
 
-### خيار 1: سيرفس واحد على Render (الأبسط)
-الريبو فيه `render.yaml` جاهز: من Render اختار **New → Blueprint** واربط الريبو، وهيتبني السيرفس تلقائيًا (`npm install && npm run build` ثم `npm start`). السيرفس بيقدّم الـ API والواجهة معًا من رابط واحد، وبيزرع الحسابات التجريبية تلقائيًا أول مرة يشتغل. الخطة المجانية بتنام بعد خمول — أول فتح ممكن ياخد دقيقة.
+### الإعداد مرة واحدة (Supabase)
+1. أنشئ مشروعًا مجانيًا على [supabase.com](https://supabase.com).
+2. من المشروع: **Settings → Database → Connection pooling** ← انسخ رابط الاتصال بصيغة **Session pooler** (يبدأ بـ `postgresql://postgres.<ref>:...@aws-...pooler.supabase.com:5432/...`). ده قيمة `DATABASE_URL`.
 
-> ملحوظة: قاعدة SQLite على الخطة المجانية مؤقتة (بتتصفّر مع إعادة التشغيل، والبيانات التجريبية بترجع زي ما هي). للاستمرارية الفعلية: Render Disk + متغير `DB_PATH`، أو الانتقال لـ PostgreSQL (انظر `docker-compose.yml`).
+### نشر الـ API على Render
+الريبو فيه `render.yaml` جاهز: من Render اختار **New → Blueprint** واربط الريبو، ولما يُطلب متغير `DATABASE_URL` ضع رابط Supabase. السيرفس بيتبني (`npm install && npm run build`) وبيشغّل (`npm start`)، وبيطبّق الهجرات والبيانات التجريبية تلقائيًا أول مرة. الخطة المجانية بتنام بعد خمول — أول فتح ممكن ياخد دقيقة.
 
-### خيار 2: الواجهة على Vercel + الـ API على Render
-1. انشر الـ API على Render بنفس طريقة الخيار الأول وانسخ رابط السيرفس (مثلًا `https://chilms-api-xxxx.onrender.com`).
-2. في Vercel: **Settings → Environment Variables** ← أضف `VITE_API_BASE_URL` بقيمة رابط السيرفس (من غير `/api` في الآخر).
-3. اعمل **Redeploy** للواجهة — تسجيل الدخول هيشتغل.
+### الواجهة على Vercel
+في Vercel: **Settings → Environment Variables** ← أضف `VITE_API_BASE_URL` بقيمة رابط سيرفس Render (من غير `/api` في الآخر)، وبعدين **Redeploy**. (أو تخطَّ Vercel تمامًا واستخدم رابط Render نفسه — بيقدّم الواجهة والـ API معًا.)
+
+### التطوير المحلي
+- من غير Docker: `npm run db:local --workspace=@chilms/api` بيشغّل Postgres محلي مضمّن (PGlite) على المنفذ 54329 ويحفظ البيانات في `apps/api/data/pglite`. بعدها: `DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54329/postgres npm run dev:api`.
+- مع Docker: `docker compose up -d` ثم `DATABASE_URL=postgresql://chilms:chilms@localhost:5432/chilms npm run dev:api`.
+- اختبار دخان كامل ضد Postgres مضمّن (هجرات + بذرة + دخول + واجبات + مكتبة + معاملات): `npm run test:pg --workspace=@chilms/api`.

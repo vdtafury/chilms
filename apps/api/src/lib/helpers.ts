@@ -40,7 +40,7 @@ export function slugify(input: string): string {
   return base || `inst-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export function notify(
+export async function notify(
   institutionId: number | null,
   userId: number,
   titleAr: string,
@@ -48,12 +48,11 @@ export function notify(
   type = 'info',
   link = '',
 ) {
-  db.insert(notifications)
-    .values({ institutionId, userId, titleAr, bodyAr, type, link })
-    .run();
+  await db.insert(notifications)
+    .values({ institutionId, userId, titleAr, bodyAr, type, link });
 }
 
-export function notifyMany(
+export async function notifyMany(
   institutionId: number | null,
   userIds: number[],
   titleAr: string,
@@ -62,7 +61,7 @@ export function notifyMany(
   link = '',
 ) {
   const unique = [...new Set(userIds.filter(Boolean))];
-  for (const uid of unique) notify(institutionId, uid, titleAr, bodyAr, type, link);
+  for (const uid of unique) await notify(institutionId, uid, titleAr, bodyAr, type, link);
 }
 
 /** Strip secrets before sending a user row to the client. */

@@ -75,10 +75,11 @@ Dark paper `#1c1619` on `#120e10`. Highlight colors: `#fde047`, `#86efac`,
 
 - **Web:** React + TypeScript + Vite + Tailwind CSS v4 (Arabic RTL UI).
 - **API:** Express + TypeScript (REST, JWT auth, Zod validation).
-- **DB (MVP):** SQLite via Drizzle ORM — zero-infra local demo.
-  **DB (production):** PostgreSQL via Drizzle (`docker-compose.yml`); the
-  schema is written to be portable and every query is already tenant-scoped,
-  so migration is a dialect/credentials change, not a redesign.
+- **DB:** PostgreSQL via Drizzle ORM everywhere. Production uses Supabase
+  (free tier is enough for the pilot); locally either the embedded PGlite
+  server (`npm run db:local` in `apps/api`, data in `apps/api/data/pglite`)
+  or `docker-compose.yml`. Migrations run automatically on boot, followed
+  by a one-time demo seed when the database is empty.
 
 Monorepo: `apps/api`, `apps/web` (npm workspaces).
 
@@ -86,4 +87,4 @@ Monorepo: `apps/api`, `apps/web` (npm workspaces).
 
 1. **Phase 0 (this build)** — multi-tenant core, CHI pilot tenant, roles, structure, courses, library + interactive reader, assignments/submissions/grading, notifications, reports, theming, self-service institution registration (trial).
 2. **Phase 1** — real file uploads (books/assignment attachments on object storage), exams/quizzes, attendance, payments/plans enforcement.
-3. **Phase 2** — PostgreSQL in production, per-tenant subdomains, audit log, API keys/webhooks for integrations, mobile app API hardening.
+3. **Phase 2** — per-tenant subdomains, audit log, API keys/webhooks for integrations, mobile app API hardening.
