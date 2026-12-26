@@ -105,13 +105,13 @@ export default function AppShell() {
     <div className="min-h-screen">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:right-4 focus:top-4 focus:z-[70] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:right-4 focus:top-4 focus:z-[70] focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white"
       >
         تخطَّ إلى المحتوى الرئيسي
       </a>
 
-      {/* Full-Width Flush Translucent Top Navbar */}
-      <header className="glass-nav sticky top-0 z-40 w-full">
+      {/* Solid top navbar */}
+      <header className="sticky top-0 z-40 w-full border-b border-ink/10 bg-white dark:border-white/10 dark:bg-surface-dark">
         <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Brand */}
           <Link
@@ -144,9 +144,9 @@ export default function AppShell() {
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                  `inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition-colors ${
                     isActive
-                      ? 'glass-tab-active'
+                      ? 'bg-primary text-white'
                       : 'text-ink/75 hover:bg-ink/[0.06] hover:text-ink dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-white'
                   }`
                 }
@@ -161,7 +161,7 @@ export default function AppShell() {
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               onClick={() => setDark((d) => !d)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-ink/75 transition-all hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink/75 transition-colors hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent"
               aria-label={dark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
               title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
@@ -171,7 +171,7 @@ export default function AppShell() {
             <NavLink
               to="/app/notifications"
               className={({ isActive }) =>
-                `relative flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+                `relative flex h-9 w-9 items-center justify-center rounded-lg transition-colors ${
                   isActive
                     ? 'bg-primary text-white shadow-sm'
                     : 'text-ink/75 hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent'
@@ -189,7 +189,7 @@ export default function AppShell() {
             </NavLink>
 
             {/* User */}
-            <div className="glass-dock hidden items-center gap-2 rounded-full py-1 pe-1.5 ps-2.5 sm:flex">
+            <div className="hidden items-center gap-2 sm:flex">
               <Avatar name={user.fullName} size={28} />
               <span className="max-w-[110px] truncate text-xs font-bold text-ink dark:text-white">
                 {user.fullName}
@@ -199,7 +199,7 @@ export default function AppShell() {
                   logout();
                   navigate('/login');
                 }}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-ink/60 transition-colors hover:bg-red-500/15 hover:text-red-600 dark:text-white/60 dark:hover:text-red-400"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-ink/60 transition-colors hover:bg-red-500/15 hover:text-red-600 dark:text-white/60 dark:hover:text-red-400"
                 title="تسجيل الخروج"
                 aria-label="تسجيل الخروج"
               >
@@ -210,7 +210,7 @@ export default function AppShell() {
             {/* Mobile Menu Button */}
             <button
               onClick={() => setMobileOpen((o) => !o)}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-ink/[0.06] lg:hidden dark:text-white/80 dark:hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-lg text-ink/80 transition-colors hover:bg-ink/[0.06] lg:hidden dark:text-white/80 dark:hover:bg-white/10"
               aria-label={mobileOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
             >
               {mobileOpen ? <X size={19} /> : <Menu size={19} />}
@@ -227,9 +227,9 @@ export default function AppShell() {
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all ${
+                    `flex items-center gap-2 rounded-lg px-3 py-2.5 text-xs font-bold transition-colors ${
                       isActive
-                        ? 'glass-tab-active'
+                        ? 'bg-primary text-white'
                         : 'bg-ink/[0.04] text-ink/80 hover:bg-ink/[0.08] dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/12'
                     }`
                   }
@@ -253,7 +253,7 @@ export default function AppShell() {
                   logout();
                   navigate('/login');
                 }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-red-500/12 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-red-500/12 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400"
               >
                 <LogOut size={14} />
                 <span>خروج</span>
