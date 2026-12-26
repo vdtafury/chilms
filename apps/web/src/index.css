@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * CHILMS design tokens — CHI Institute default theme.
+ * These CSS variables are overridden at runtime per institution.
+ */
+@theme {
+  --color-primary: #7a1b3d;
+  --color-primary-dark: #4e0f27;
+  --color-accent: #f48e06;
+  --color-surface: #faf6f2;
+  --color-surface-dark: #141012;
+  --color-ink: #1f1a1c;
+  --color-success: #059669;
+
+  --font-sans: "IBM Plex Sans Arabic", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(78 15 39 / 0.05), 0 8px 24px -12px rgb(78 15 39 / 0.18);
+  --shadow-pop: 0 12px 40px -12px rgb(20 8 13 / 0.35);
+
+  --animate-fade-up: fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-pop: pop 0.18s ease-out both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: scale(0.96) translateY(4px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  background-color: var(--color-surface-dark);
+}
+
+/* Numbers & codes stay LTR-readable */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+}
+
+/* Thin elegant scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(122 27 61 / 0.35) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(122 27 61 / 0.35);
+  border-radius: 999px;
+}
+
+/* Reader paragraph highlights */
+.reader-paper ::selection {
+  background: rgb(244 142 6 / 0.35);
+}
+
+/* Hide number input spinners for cleaner grade inputs */
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
