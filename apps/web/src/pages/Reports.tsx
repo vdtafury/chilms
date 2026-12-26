@@ -21,7 +21,7 @@ export default function ReportsPage() {
   const { user } = useAuth();
   const { data, loading } = useAsync<Stats>(() => api('/dashboard/stats'));
 
-  if (['PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'].includes(user?.role || '') === false) {
+  if (['INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'].includes(user?.role || '') === false) {
     return <EmptyState icon={<BarChart3 size={28} />} title="التقارير متاحة للإدارة الأكاديمية" desc="مدير المؤسسة والمدير الأكاديمي يمكنهما الاطلاع على تحليلات مؤسستهم من هنا." />;
   }
   if (loading) return <LoadingCenter text="جارٍ تجهيز التحليلات…" />;
@@ -41,7 +41,7 @@ export default function ReportsPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="التقارير والتحليلات"
-        subtitle={`تحليلات ${data.institution?.nameAr || 'المؤسسة'} — تتحدث لحظياً مع كل نشاط جديد`}
+        subtitle={`تحليلات ${data.institute?.nameAr || 'المعهد'} — تتحدث لحظياً مع كل نشاط جديد`}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

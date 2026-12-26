@@ -5,7 +5,7 @@ import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
 import { Button, Field, Input } from '../components/ui';
 import { applyTheme } from '../theme';
-import type { PublicInstitution } from '../types';
+import type { Institute } from '../types';
 
 /**
  * LMS entry point: a single, simple sign-in card.
@@ -13,23 +13,19 @@ import type { PublicInstitution } from '../types';
  * if the file is missing, a plain monogram badge is shown instead.
  */
 
-const DEMO_ACCOUNTS: Array<{ label: string; email: string; slug?: string; hint: string }> = [
-  { label: 'مدير المنصة', email: 'super@chilms.io', hint: 'PLATFORM_SUPER_ADMIN' },
-  { label: 'مدير المعهد', email: 'admin@chi.edu', slug: 'chi', hint: 'Institution Admin — CHI' },
-  { label: 'المدير الأكاديمي', email: 'manager@chi.edu', slug: 'chi', hint: 'Academic Manager' },
-  { label: 'مدرّس الحاسب', email: 'teacher.cs@chi.edu', slug: 'chi', hint: 'Teacher — CS' },
-  { label: 'معيد', email: 'ta@chi.edu', slug: 'chi', hint: 'Teaching Assistant' },
-  { label: 'طالب', email: 'omar@chi.edu', slug: 'chi', hint: 'Student — عمر حسان' },
-  { label: 'ولي أمر', email: 'parent@chi.edu', slug: 'chi', hint: 'Parent — هاني حسان' },
+const DEMO_ACCOUNTS: Array<{ label: string; email: string; hint: string }> = [
+  { label: 'مدير المعهد', email: 'admin@chi.edu', hint: 'Institution Admin' },
+  { label: 'المدير الأكاديمي', email: 'manager@chi.edu', hint: 'Academic Manager' },
+  { label: 'مدرّس الحاسب', email: 'teacher.cs@chi.edu', hint: 'Teacher — CS' },
+  { label: 'معيد', email: 'ta@chi.edu', hint: 'Teaching Assistant' },
+  { label: 'طالب', email: 'omar@chi.edu', hint: 'Student — عمر حسان' },
+  { label: 'ولي أمر', email: 'parent@chi.edu', hint: 'Parent — هاني حسان' },
 ];
 
 export default function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [institutions, setInstitutions] = useState<PublicInstitution[]>([]);
-  // CHI is the pilot tenant; institution selection will return via a different
-  // mechanism later — for now the tenant is implied.
-  const [slug, setSlug] = useState('chi');
+  const [institute, setInstitute] = useState<Institute | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('demo1234');
   const [showPass, setShowPass] = useState(false);
@@ -43,25 +39,20 @@ export default function LoginPage() {
 
   useEffect(() => {
     document.title = 'تسجيل الدخول | بوابة طلاب المعهد';
-    api<PublicInstitution[]>('/institutions/public', { skipTenant: true })
-      .then((rows) => {
-        setInstitutions(rows);
-        const initial = rows.find((r) => r.slug === 'chi') || rows[0];
-        if (initial) {
-          setSlug(initial.slug);
-          applyTheme(initial.theme);
-        }
+    api<Institute>('/institute')
+      .then((inst) => {
+        setInstitute(inst);
+        if (inst?.theme) applyTheme(inst.theme);
       })
       .catch(() => {});
   }, []);
 
-  const submit = async (e?: React.FormEvent, override?: { email: string; slug: string }) => {
+  const submit = async (e?: React.FormEvent, overrideEmail?: string) => {
     e?.preventDefault();
     setError('');
     setLoading(true);
     try {
-      const slugToUse = override ? override.slug : slug || 'chi';
-      await login(override?.email || email, password, slugToUse || undefined);
+      await login(overrideEmail || email, password);
       navigate('/app/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول');
@@ -73,12 +64,8 @@ export default function LoginPage() {
   const quickLogin = (acc: (typeof DEMO_ACCOUNTS)[number]) => {
     setEmail(acc.email);
     setPassword('demo1234');
-    const s = acc.slug || '';
-    setSlug(s);
-    void submit(undefined, { email: acc.email, slug: s });
+    void submit(undefined, acc.email);
   };
-
-  const selected = institutions.find((i) => i.slug === slug);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-10 dark:bg-surface-dark">
@@ -105,7 +92,7 @@ export default function LoginPage() {
           </div>
 
           <h1 className="text-center text-lg font-bold leading-7 text-ink dark:text-white">
-            {selected ? selected.nameAr : 'نظام إدارة التعلم'}
+            {institute ? institute.nameAr : 'نظام إدارة التعلم'}
           </h1>
           <p className="mt-1 text-center text-sm text-ink/55 dark:text-white/55">
             سجّل دخولك للوصول إلى موادك الدراسية والواجبات ودرجاتك
@@ -199,7 +186,7 @@ export default function LoginPage() {
         </div>
 
         <p className="mt-4 text-center text-xs text-ink/45 dark:text-white/45">
-          {selected ? selected.nameAr : 'نظام إدارة التعلم'} — جميع الحقوق محفوظة ©{' '}
+          {institute ? institute.nameAr : 'نظام إدارة التعلم'} — جميع الحقوق محفوظة ©{' '}
           <span className="num">2026</span>
         </p>
       </div>

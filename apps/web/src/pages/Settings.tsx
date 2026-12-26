@@ -6,9 +6,8 @@ import {
   Badge,
   Button,
   Card,
-  EmptyState,
   Field,
-  INSTITUTION_TYPE_LABELS,
+  INSTITUTE_TYPE_LABELS,
   Input,
   LoadingCenter,
   PageHeader,
@@ -22,14 +21,11 @@ import {
   HIGHLIGHT_COLORS,
   READER_MODES,
   THEME_PRESETS,
-  type InstitutionTheme,
+  type InstituteTheme,
 } from '../theme';
-import type { Institution } from '../types';
+import type { Institute } from '../types';
 
-const PLAN_LABELS: Record<string, string> = { free: 'مجانية', pro: 'الاحترافية', enterprise: 'المؤسسات' };
-const STATUS_LABELS: Record<string, string> = { active: 'نشطة', trial: 'تجريبية', suspended: 'موقوفة' };
-
-const TOKEN_ROWS: Array<{ key: keyof InstitutionTheme; labelAr: string; usage: string }> = [
+const TOKEN_ROWS: Array<{ key: keyof InstituteTheme; labelAr: string; usage: string }> = [
   { key: 'primary', labelAr: 'اللون الأساسي (Primary)', usage: 'الأزرار والروابط والسايدبار' },
   { key: 'primaryDark', labelAr: 'اللون الداكن (Primary Dark)', usage: 'التدرجات وحالة Hover' },
   { key: 'secondary', labelAr: 'الثانوي / المميز (Secondary)', usage: 'الأزرار البارزة واللمسات الذهبية' },
@@ -40,16 +36,15 @@ const TOKEN_ROWS: Array<{ key: keyof InstitutionTheme; labelAr: string; usage: s
 ];
 
 export default function SettingsPage() {
-  const { user, institution, tenantId, refresh } = useAuth();
+  const { user, refresh } = useAuth();
   const toast = useToast();
-  const targetId = institution?.id ?? (user?.role === 'PLATFORM_SUPER_ADMIN' ? tenantId : null);
-  const { data, loading, reload } = useAsync<Institution | null>(
-    () => (targetId ? api(`/institutions/${targetId}`) : Promise.resolve(null)),
-    [targetId],
+  const { data, loading, reload } = useAsync<Institute | null>(
+    () => api('/institute'),
+    [],
   );
 
   const [form, setForm] = useState({ nameAr: '', nameEn: '', email: '', phone: '', address: '', description: '' });
-  const [theme, setTheme] = useState<InstitutionTheme | null>(null);
+  const [theme, setTheme] = useState<InstituteTheme | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -62,25 +57,16 @@ export default function SettingsPage() {
     }
   }, [data]);
 
-  if (user?.role === 'PLATFORM_SUPER_ADMIN' && !targetId) {
-    return (
-      <EmptyState
-        icon={<Building2 size={28} />}
-        title="إعدادات المؤسسات تتم من لوحة المنصة"
-        desc="اختر مؤسسة من الشريط العلوي ثم عد إلى هنا، أو عدّل بياناتها من صفحة المؤسسات الشريكة. لكل مؤسسة ثيمها وإعداداتها المستقلة."
-      />
-    );
-  }
   if (loading || !theme || !data) return <LoadingCenter />;
 
   const inst = data;
-  const isAdmin = user?.role === 'INSTITUTION_ADMIN' || user?.role === 'PLATFORM_SUPER_ADMIN';
+  const isAdmin = user?.role === 'INSTITUTION_ADMIN';
 
   const matchPreset = THEME_PRESETS.find(
     (p) => p.theme.primary.toLowerCase() === theme.primary.toLowerCase() && p.theme.secondary.toLowerCase() === theme.secondary.toLowerCase(),
   );
 
-  const pickPreset = (t: InstitutionTheme) => {
+  const pickPreset = (t: InstituteTheme) => {
     setTheme(t);
     applyTheme(t);
   };
@@ -88,7 +74,7 @@ export default function SettingsPage() {
   const saveAll = async () => {
     setSaving(true);
     try {
-      await api(`/institutions/${inst.id}`, {
+      await api('/institute', {
         method: 'PATCH',
         body: {
           ...(isAdmin ? form : {}),
@@ -108,8 +94,8 @@ export default function SettingsPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title="إعدادات المؤسسة"
-        subtitle="هوية مؤسستك وثيمها — كل مؤسسة على CHILMS مستقلة تماماً"
+        title="إعدادات المعهد"
+        subtitle="بيانات المعهد وثيم المنصة"
         actions={
           <Button onClick={() => void saveAll()} disabled={saving}>
             <Save size={16} /> {saving ? 'جارٍ الحفظ…' : 'حفظ الإعدادات'}
@@ -118,17 +104,14 @@ export default function SettingsPage() {
       />
 
       <div className="mb-6 flex flex-wrap gap-2">
-        <Badge color={inst.status === 'active' ? '#059669' : '#b45309'}>الحالة: {STATUS_LABELS[inst.status] || inst.status}</Badge>
-        <Badge color="#1e40af">الخطة: {PLAN_LABELS[inst.plan] || inst.plan}</Badge>
-        <Badge color="#7a1b3d">{INSTITUTION_TYPE_LABELS[inst.type] || inst.type}</Badge>
-        <Badge color="#b45309" className="num"><span dir="ltr">slug: {inst.slug}</span></Badge>
+        <Badge color="#7a1b3d">{INSTITUTE_TYPE_LABELS[inst.type] || inst.type}</Badge>
       </div>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         {/* Profile */}
         <Card className="p-6">
           <h2 className="mb-5 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <Building2 size={18} className="text-primary dark:text-accent" /> بيانات المؤسسة
+            <Building2 size={18} className="text-primary dark:text-accent" /> بيانات المعهد
           </h2>
           <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -150,12 +133,12 @@ export default function SettingsPage() {
             <Field label="العنوان">
               <Input value={form.address} disabled={!isAdmin} onChange={(e) => setForm({ ...form, address: e.target.value })} />
             </Field>
-            <Field label="نبذة عن المؤسسة">
+            <Field label="نبذة عن المعهد">
               <Textarea rows={3} value={form.description} disabled={!isAdmin} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Field>
             {!isAdmin && (
               <p className="rounded-xl bg-amber-50 px-3.5 py-2.5 text-[13px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                البيانات الأساسية يعدّلها مدير المؤسسة فقط — يمكنك معاينة الثيم وتجربة ألوانه هنا.
+                البيانات الأساسية يعدّلها مدير المعهد فقط — يمكنك معاينة الثيم وتجربة ألوانه هنا.
               </p>
             )}
           </div>
@@ -164,10 +147,10 @@ export default function SettingsPage() {
         {/* Theme */}
         <Card className="p-6">
           <h2 className="mb-1 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <Palette size={18} className="text-primary dark:text-accent" /> ثيم المؤسسة
+            <Palette size={18} className="text-primary dark:text-accent" /> ثيم المنصة
           </h2>
           <p className="mb-5 text-[13px] text-ink/50 dark:text-white/50">
-            اختر ثيماً جاهزاً أو خصّص الألوان — يُطبق فوراً على كل الواجهة ويُحفظ لهذه المؤسسة فقط.
+            اختر ثيماً جاهزاً أو خصّص الألوان — يُطبق فوراً على كل الواجهة.
           </p>
 
           <div className="grid gap-2 sm:grid-cols-2">

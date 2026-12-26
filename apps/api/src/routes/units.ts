@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { academicUnits, courses } from '../db/schema.js';
-import { authMw, requireRoles, requireTenant } from '../lib/auth.js';
+import { authMw, requireRoles } from '../lib/auth.js';
 
 export const unitsRouter = Router();
 unitsRouter.use(authMw);
@@ -24,48 +24,42 @@ const unitSchema = z.object({
 });
 
 unitsRouter.get('/', async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const rows = await db
+    const rows = await db
     .select()
     .from(academicUnits)
-    .where(eq(academicUnits.institutionId, tid))
+    
     .orderBy(asc(academicUnits.sortOrder), asc(academicUnits.id));
-  const courseRows = await db.select({ unitId: courses.unitId }).from(courses).where(eq(courses.institutionId, tid));
+  const courseRows = await db.select({ unitId: courses.unitId }).from(courses);
   const counts = new Map<number, number>();
   for (const c of courseRows) if (c.unitId) counts.set(c.unitId, (counts.get(c.unitId) || 0) + 1);
   res.json(rows.map((r) => ({ ...r, coursesCount: counts.get(r.id) || 0 })));
 });
 
-unitsRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const parsed = unitSchema.safeParse(req.body);
+unitsRouter.post('/', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
+    const parsed = unitSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   if (parsed.data.parentId) {
     const parent = (await db
       .select()
       .from(academicUnits)
-      .where(and(eq(academicUnits.id, parsed.data.parentId), eq(academicUnits.institutionId, tid))).limit(1))[0];
+      .where(and(eq(academicUnits.id, parsed.data.parentId))).limit(1))[0];
     if (!parent) return res.status(400).json({ error: 'العنصر الأب غير موجود في هذه المؤسسة' });
   }
   const row = (await db
     .insert(academicUnits)
-    .values({ ...parsed.data, parentId: parsed.data.parentId ?? null, institutionId: tid })
+    .values({ ...parsed.data, parentId: parsed.data.parentId ?? null,  })
     .returning())[0];
   res.status(201).json({ ...row, coursesCount: 0 });
 });
 
-unitsRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
+unitsRouter.patch('/:id', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
+    const id = Number(req.params.id);
   const parsed = unitSchema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   const existing = (await db
     .select()
     .from(academicUnits)
-    .where(and(eq(academicUnits.id, id), eq(academicUnits.institutionId, tid))).limit(1))[0];
+    .where(and(eq(academicUnits.id, id))).limit(1))[0];
   if (!existing) return res.status(404).json({ error: 'غير موجود' });
   if (parsed.data.parentId === id) return res.status(400).json({ error: 'لا يمكن أن يكون العنصر أباً لنفسه' });
   const updated = (await db
@@ -76,15 +70,13 @@ unitsRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMI
   res.json(updated);
 });
 
-unitsRouter.delete('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
+unitsRouter.delete('/:id', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
+    const id = Number(req.params.id);
   const children = await db
     .select()
     .from(academicUnits)
-    .where(and(eq(academicUnits.parentId, id), eq(academicUnits.institutionId, tid)));
+    .where(and(eq(academicUnits.parentId, id)));
   if (children.length) return res.status(400).json({ error: 'لا يمكن حذف عنصر له عناصر فرعية — احذف الفروع أولاً' });
-  await db.delete(academicUnits).where(and(eq(academicUnits.id, id), eq(academicUnits.institutionId, tid)));
+  await db.delete(academicUnits).where(and(eq(academicUnits.id, id)));
   res.json({ ok: true });
 });

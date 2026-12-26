@@ -58,7 +58,7 @@ if (!up) {
   process.exit(1);
 }
 
-async function req(method, path, { token, tenant, body } = {}) {
+async function req(method, path, { token, body } = {}) {
   let r;
   try {
     r = await fetch(`${BASE}${path}`, {
@@ -66,7 +66,6 @@ async function req(method, path, { token, tenant, body } = {}) {
     headers: {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(tenant ? { 'x-institution-id': String(tenant) } : {}),
     },
       body: body ? JSON.stringify(body) : undefined,
     });
@@ -76,34 +75,33 @@ async function req(method, path, { token, tenant, body } = {}) {
   const data = await r.json().catch(() => ({}));
   return { status: r.status, data };
 }
-const login = (email, slug) =>
-  req('POST', '/auth/login', { body: { email, password: 'demo1234', ...(slug ? { institutionSlug: slug } : {}) } });
+const login = (email) =>
+  req('POST', '/auth/login', { body: { email, password: 'demo1234' } });
 
 // 1) fresh DB: boot auto-migrations + auto-seed already ran
-const pub = await req('GET', '/institutions/public');
-check('public institutions (auto-seed on fresh DB)', pub.status === 200 && pub.data.some((i) => i.slug === 'chi'));
+const pub = await req('GET', '/institute');
+check('public institute (auto-seed on fresh DB)', pub.status === 200 && !!pub.data?.nameAr && pub.data?.theme?.primary !== undefined);
 
-// 2) logins
-const omar = await login('omar@chi.edu', 'chi');
+// 2) logins (email + password only — single institute)
+const omar = await login('omar@chi.edu');
 check('student login', omar.status === 200 && omar.data.user?.role === 'STUDENT');
-const teacher = await login('teacher.cs@chi.edu', 'chi');
+const teacher = await login('teacher.cs@chi.edu');
 check('teacher login', teacher.status === 200 && teacher.data.user?.role === 'TEACHER');
-const parent = await login('parent@chi.edu', 'chi');
+const parent = await login('parent@chi.edu');
 check('parent login', parent.status === 200 && parent.data.user?.role === 'PARENT');
-const sup = await login('super@chilms.io');
-check('super admin login (no slug)', sup.status === 200 && sup.data.user?.role === 'PLATFORM_SUPER_ADMIN');
+const admin = await login('admin@chi.edu');
+check('institute admin login', admin.status === 200 && admin.data.user?.role === 'INSTITUTION_ADMIN');
 
 const tStudent = omar.data.token;
 const tTeacher = teacher.data.token;
-const chiId = omar.data.institution?.id;
 
 // 3) dashboards
 const dStudent = await req('GET', '/dashboard/stats', { token: tStudent });
 check('student dashboard', dStudent.status === 200 && JSON.stringify(dStudent.data).length > 50, `status=${dStudent.status} ${JSON.stringify(dStudent.data).slice(0, 200)}`);
 const dParent = await req('GET', '/dashboard/stats', { token: parent.data.token });
 check('parent dashboard has 1 linked child', dParent.status === 200 && Array.isArray(dParent.data.children) && dParent.data.children.length === 1, `status=${dParent.status} ${JSON.stringify(dParent.data).slice(0, 200)}`);
-const dSuper = await req('GET', '/dashboard/stats', { token: sup.data.token, tenant: chiId });
-check('super admin in-tenant dashboard', dSuper.status === 200, `status=${dSuper.status} ${JSON.stringify(dSuper.data).slice(0, 200)}`);
+const dAdmin = await req('GET', '/dashboard/stats', { token: admin.data.token });
+check('admin dashboard', dAdmin.status === 200 && !!dAdmin.data?.institute?.nameAr, `status=${dAdmin.status} ${JSON.stringify(dAdmin.data).slice(0, 200)}`);
 
 // 4) assignments: list -> submit -> grade
 const list = await req('GET', '/assignments', { token: tStudent });

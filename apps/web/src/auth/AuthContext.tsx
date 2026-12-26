@@ -1,17 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, getTenantId, setTenantId, setToken } from '../api';
+import { api, setToken } from '../api';
 import { applyTheme } from '../theme';
-import type { Institution, User } from '../types';
+import type { Institute, User } from '../types';
 
 interface AuthState {
   user: User | null;
-  institution: Institution | null;
+  institute: Institute | null;
   loading: boolean;
-  tenantId: number | null;
-  login: (email: string, password: string, institutionSlug?: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
-  selectTenant: (id: number | null) => void;
 }
 
 const Ctx = createContext<AuthState>(null as unknown as AuthState);
@@ -19,24 +17,22 @@ export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [institution, setInstitution] = useState<Institution | null>(null);
+  const [institute, setInstitute] = useState<Institute | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tenantId, setTenantState] = useState<number | null>(getTenantId());
 
-  const apply = useCallback((u: User, inst: Institution | null) => {
+  const apply = useCallback((u: User, inst: Institute | null) => {
     setUser(u);
-    setInstitution(inst);
-    if (u.role !== 'PLATFORM_SUPER_ADMIN' && inst?.theme) applyTheme(inst.theme);
-    if (u.role === 'PLATFORM_SUPER_ADMIN' && inst?.theme) applyTheme(inst.theme);
+    setInstitute(inst);
+    if (inst?.theme) applyTheme(inst.theme);
   }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ user: User; institution: Institution | null }>('/auth/me');
-      apply(data.user, data.institution);
+      const data = await api<{ user: User; institute: Institute | null }>('/auth/me');
+      apply(data.user, data.institute);
     } catch {
       setUser(null);
-      setInstitution(null);
+      setInstitute(null);
     } finally {
       setLoading(false);
     }
@@ -47,40 +43,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(
-    async (email: string, password: string, institutionSlug?: string) => {
-      const data = await api<{ token: string; user: User; institution: Institution | null }>('/auth/login', {
+    async (email: string, password: string) => {
+      const data = await api<{ token: string; user: User; institute: Institute | null }>('/auth/login', {
         method: 'POST',
-        body: { email, password, institutionSlug: institutionSlug || undefined },
-        skipTenant: true,
+        body: { email, password },
       });
       setToken(data.token);
-      // Tenant users carry their institution in the token; super admin selects manually.
-      if (data.user.role !== 'PLATFORM_SUPER_ADMIN') setTenantState(null);
-      apply(data.user, data.institution);
+      apply(data.user, data.institute);
     },
     [apply],
   );
 
   const logout = useCallback(() => {
     setToken(null);
-    setTenantId(null);
-    setTenantState(null);
     setUser(null);
-    setInstitution(null);
+    setInstitute(null);
   }, []);
 
-  const selectTenant = useCallback(
-    (id: number | null) => {
-      setTenantId(id);
-      setTenantState(id);
-      if (!id) void refresh();
-    },
-    [refresh],
-  );
-
-  return (
-    <Ctx.Provider value={{ user, institution, loading, tenantId, login, logout, refresh, selectTenant }}>
-      {children}
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ user, institute, loading, login, logout, refresh }}>{children}</Ctx.Provider>;
 }

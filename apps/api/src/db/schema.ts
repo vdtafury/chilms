@@ -3,16 +3,13 @@ import { bigint, integer, pgTable, real, serial, text, uniqueIndex } from 'drizz
 /**
  * CHILMS database schema (PostgreSQL — Supabase in production).
  *
- * Multi-tenancy rule: every tenant-owned table carries `institutionId`.
- * The API always scopes queries by the caller's institutionId (from JWT),
- * except the Platform Super Admin who explicitly selects a tenant.
+ * Single-institute product: CHILMS serves exactly one institution — Cairo
+ * Higher Institute (CHI). Institute profile/branding lives in the
+ * singleton `institute` table (one row); there is no multi-tenancy,
+ * no platform tier, and no per-tenant scoping in queries.
  *
- * `institution` (the tenant) is intentionally separated from
- * `academicUnits` (the tenant's internal hierarchy), whose `kind` values
- * depend on the institution type (university / school / training center...).
- *
- * Timestamps are stored as epoch milliseconds in bigint columns and
- * mapped to TS `number` (mode: 'number') so application code stays simple.
+ * Timestamps are epoch milliseconds in bigint columns mapped to TS
+ * `number` (mode: 'number') so application code stays simple.
  */
 
 const ts = (name: string) =>
@@ -20,50 +17,39 @@ const ts = (name: string) =>
     .notNull()
     .$defaultFn(() => Date.now());
 
-export const institutions = pgTable('institutions', {
+/** The one institute this platform serves (singleton row, id = 1). */
+export const institute = pgTable('institute', {
   id: serial('id').primaryKey(),
-  slug: text('slug').notNull().unique(),
   nameAr: text('name_ar').notNull(),
   nameEn: text('name_en').notNull().default(''),
   // university | school | training_center | academy | institute
-  type: text('type').notNull().default('university'),
+  type: text('type').notNull().default('institute'),
   email: text('email').notNull().default(''),
   phone: text('phone').notNull().default(''),
   address: text('address').notNull().default(''),
   description: text('description').notNull().default(''),
-  // trial | active | suspended
-  status: text('status').notNull().default('trial'),
-  // free | pro | enterprise
-  plan: text('plan').notNull().default('free'),
   themeJson: text('theme_json').notNull().default('{}'),
   createdAt: ts('created_at'),
   updatedAt: ts('updated_at'),
 });
 
-export const users = pgTable(
-  'users',
-  {
-    id: serial('id').primaryKey(),
-    // null => platform-level identity (Super Admin only)
-    institutionId: integer('institution_id'),
-    email: text('email').notNull(),
-    passwordHash: text('password_hash').notNull(),
-    fullName: text('full_name').notNull(),
-    // PLATFORM_SUPER_ADMIN | INSTITUTION_ADMIN | ACADEMIC_MANAGER |
-    // TEACHER | TEACHING_ASSISTANT | STUDENT | PARENT
-    role: text('role').notNull(),
-    status: text('status').notNull().default('active'), // active | inactive
-    phone: text('phone').notNull().default(''),
-    code: text('code').notNull().default(''), // student / employee code
-    createdAt: ts('created_at'),
-    updatedAt: ts('updated_at'),
-  },
-  (t) => [uniqueIndex('users_institution_email_idx').on(t.institutionId, t.email)],
-);
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  fullName: text('full_name').notNull(),
+  // INSTITUTION_ADMIN | ACADEMIC_MANAGER | TEACHER | TEACHING_ASSISTANT |
+  // STUDENT | PARENT
+  role: text('role').notNull(),
+  status: text('status').notNull().default('active'), // active | inactive
+  phone: text('phone').notNull().default(''),
+  code: text('code').notNull().default(''), // student / employee code
+  createdAt: ts('created_at'),
+  updatedAt: ts('updated_at'),
+});
 
 export const academicUnits = pgTable('academic_units', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   parentId: integer('parent_id'),
   // faculty | department | program | semester | stage | grade | class |
   // batch | group | track | cohort
@@ -79,7 +65,6 @@ export const academicUnits = pgTable('academic_units', {
 
 export const courses = pgTable('courses', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   unitId: integer('unit_id'),
   teacherId: integer('teacher_id'),
   taId: integer('ta_id'),
@@ -100,7 +85,6 @@ export const enrollments = pgTable(
   'enrollments',
   {
     id: serial('id').primaryKey(),
-    institutionId: integer('institution_id').notNull(),
     courseId: integer('course_id').notNull(),
     studentId: integer('student_id').notNull(),
     createdAt: ts('created_at'),
@@ -112,7 +96,6 @@ export const parentStudents = pgTable(
   'parent_students',
   {
     id: serial('id').primaryKey(),
-    institutionId: integer('institution_id').notNull(),
     parentId: integer('parent_id').notNull(),
     studentId: integer('student_id').notNull(),
     createdAt: ts('created_at'),
@@ -122,7 +105,6 @@ export const parentStudents = pgTable(
 
 export const books = pgTable('books', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   titleAr: text('title_ar').notNull(),
   titleEn: text('title_en').notNull().default(''),
   author: text('author').notNull().default(''),
@@ -136,7 +118,6 @@ export const books = pgTable('books', {
 
 export const bookChapters = pgTable('book_chapters', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   bookId: integer('book_id').notNull(),
   titleAr: text('title_ar').notNull(),
   sortOrder: integer('sort_order').notNull().default(0),
@@ -147,7 +128,6 @@ export const bookChapters = pgTable('book_chapters', {
 
 export const highlights = pgTable('highlights', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   userId: integer('user_id').notNull(),
   bookId: integer('book_id').notNull(),
   chapterId: integer('chapter_id').notNull(),
@@ -162,7 +142,6 @@ export const highlights = pgTable('highlights', {
 
 export const assignments = pgTable('assignments', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id').notNull(),
   courseId: integer('course_id').notNull(),
   teacherId: integer('teacher_id').notNull(),
   titleAr: text('title_ar').notNull(),
@@ -177,7 +156,6 @@ export const submissions = pgTable(
   'submissions',
   {
     id: serial('id').primaryKey(),
-    institutionId: integer('institution_id').notNull(),
     assignmentId: integer('assignment_id').notNull(),
     studentId: integer('student_id').notNull(),
     content: text('content').notNull().default(''),
@@ -195,7 +173,6 @@ export const submissions = pgTable(
 
 export const notifications = pgTable('notifications', {
   id: serial('id').primaryKey(),
-  institutionId: integer('institution_id'),
   userId: integer('user_id').notNull(),
   titleAr: text('title_ar').notNull(),
   bodyAr: text('body_ar').notNull().default(''),

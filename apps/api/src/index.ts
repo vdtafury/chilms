@@ -4,12 +4,12 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, runMigrations } from './db/client.js';
-import { institutions } from './db/schema.js';
+import { institute } from './db/schema.js';
 import { authRouter } from './routes/auth.js';
 import { assignmentsRouter } from './routes/assignments.js';
 import { coursesRouter } from './routes/courses.js';
 import { dashboardRouter } from './routes/dashboard.js';
-import { institutionsRouter, publicInstitutionsRouter } from './routes/institutions.js';
+import { instituteRouter } from './routes/institute.js';
 import { libraryRouter } from './routes/library.js';
 import { notificationsRouter } from './routes/notifications.js';
 import { unitsRouter } from './routes/units.js';
@@ -25,12 +25,11 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, service: 'chilms-api', ts: Date.now() });
 });
 
-// Public routes (login picker + SaaS self-service registration)
-app.use('/api/institutions', publicInstitutionsRouter);
+// Public institute profile (login branding)
+app.use('/api/institute', instituteRouter);
 
 // Authenticated API
 app.use('/api/auth', authRouter);
-app.use('/api/institutions', institutionsRouter);
 app.use('/api/units', unitsRouter);
 app.use('/api/users', usersRouter);
 app.use('/api/courses', coursesRouter);
@@ -70,7 +69,7 @@ await runMigrations();
 // First boot on a fresh host: seed the demo data once so the app works
 // out of the box (login accounts etc.). No-op when data already exists.
 try {
-  const first = (await db.select({ id: institutions.id }).from(institutions).limit(1))[0];
+  const first = (await db.select({ id: institute.id }).from(institute).limit(1))[0];
   if (!first) {
     console.log('Empty database — seeding demo data…');
     await import('./db/seed.js');

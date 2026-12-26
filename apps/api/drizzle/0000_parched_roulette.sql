@@ -1,6 +1,5 @@
 CREATE TABLE "academic_units" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"parent_id" integer,
 	"kind" text NOT NULL,
 	"name_ar" text NOT NULL,
@@ -14,7 +13,6 @@ CREATE TABLE "academic_units" (
 --> statement-breakpoint
 CREATE TABLE "assignments" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"course_id" integer NOT NULL,
 	"teacher_id" integer NOT NULL,
 	"title_ar" text NOT NULL,
@@ -27,7 +25,6 @@ CREATE TABLE "assignments" (
 --> statement-breakpoint
 CREATE TABLE "book_chapters" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"book_id" integer NOT NULL,
 	"title_ar" text NOT NULL,
 	"sort_order" integer DEFAULT 0 NOT NULL,
@@ -37,7 +34,6 @@ CREATE TABLE "book_chapters" (
 --> statement-breakpoint
 CREATE TABLE "books" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"title_ar" text NOT NULL,
 	"title_en" text DEFAULT '' NOT NULL,
 	"author" text DEFAULT '' NOT NULL,
@@ -51,7 +47,6 @@ CREATE TABLE "books" (
 --> statement-breakpoint
 CREATE TABLE "courses" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"unit_id" integer,
 	"teacher_id" integer,
 	"ta_id" integer,
@@ -70,7 +65,6 @@ CREATE TABLE "courses" (
 --> statement-breakpoint
 CREATE TABLE "enrollments" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"course_id" integer NOT NULL,
 	"student_id" integer NOT NULL,
 	"created_at" bigint NOT NULL
@@ -78,7 +72,6 @@ CREATE TABLE "enrollments" (
 --> statement-breakpoint
 CREATE TABLE "highlights" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"user_id" integer NOT NULL,
 	"book_id" integer NOT NULL,
 	"chapter_id" integer NOT NULL,
@@ -91,27 +84,22 @@ CREATE TABLE "highlights" (
 	"created_at" bigint NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "institutions" (
+CREATE TABLE "institute" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"slug" text NOT NULL,
 	"name_ar" text NOT NULL,
 	"name_en" text DEFAULT '' NOT NULL,
-	"type" text DEFAULT 'university' NOT NULL,
+	"type" text DEFAULT 'institute' NOT NULL,
 	"email" text DEFAULT '' NOT NULL,
 	"phone" text DEFAULT '' NOT NULL,
 	"address" text DEFAULT '' NOT NULL,
 	"description" text DEFAULT '' NOT NULL,
-	"status" text DEFAULT 'trial' NOT NULL,
-	"plan" text DEFAULT 'free' NOT NULL,
 	"theme_json" text DEFAULT '{}' NOT NULL,
 	"created_at" bigint NOT NULL,
-	"updated_at" bigint NOT NULL,
-	CONSTRAINT "institutions_slug_unique" UNIQUE("slug")
+	"updated_at" bigint NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "notifications" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer,
 	"user_id" integer NOT NULL,
 	"title_ar" text NOT NULL,
 	"body_ar" text DEFAULT '' NOT NULL,
@@ -123,7 +111,6 @@ CREATE TABLE "notifications" (
 --> statement-breakpoint
 CREATE TABLE "parent_students" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"parent_id" integer NOT NULL,
 	"student_id" integer NOT NULL,
 	"created_at" bigint NOT NULL
@@ -131,7 +118,6 @@ CREATE TABLE "parent_students" (
 --> statement-breakpoint
 CREATE TABLE "submissions" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer NOT NULL,
 	"assignment_id" integer NOT NULL,
 	"student_id" integer NOT NULL,
 	"content" text DEFAULT '' NOT NULL,
@@ -146,7 +132,6 @@ CREATE TABLE "submissions" (
 --> statement-breakpoint
 CREATE TABLE "users" (
 	"id" serial PRIMARY KEY NOT NULL,
-	"institution_id" integer,
 	"email" text NOT NULL,
 	"password_hash" text NOT NULL,
 	"full_name" text NOT NULL,
@@ -155,10 +140,10 @@ CREATE TABLE "users" (
 	"phone" text DEFAULT '' NOT NULL,
 	"code" text DEFAULT '' NOT NULL,
 	"created_at" bigint NOT NULL,
-	"updated_at" bigint NOT NULL
+	"updated_at" bigint NOT NULL,
+	CONSTRAINT "users_email_unique" UNIQUE("email")
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX "enrollments_course_student_idx" ON "enrollments" USING btree ("course_id","student_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "parent_students_idx" ON "parent_students" USING btree ("parent_id","student_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "submissions_assignment_student_idx" ON "submissions" USING btree ("assignment_id","student_id");--> statement-breakpoint
-CREATE UNIQUE INDEX "users_institution_email_idx" ON "users" USING btree ("institution_id","email");
+CREATE UNIQUE INDEX "submissions_assignment_student_idx" ON "submissions" USING btree ("assignment_id","student_id");

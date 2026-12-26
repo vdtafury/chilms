@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { db } from '../db/client.js';
 import { assignments, courses, enrollments, submissions, users } from '../db/schema.js';
-import { authMw, requireRoles, requireTenant } from '../lib/auth.js';
+import { authMw, requireRoles } from '../lib/auth.js';
 import { notify, notifyMany, publicUser } from '../lib/helpers.js';
 import { visibleCourseIds } from './courses.js';
 
@@ -18,18 +18,18 @@ const assignmentSchema = z.object({
   maxScore: z.number().int().min(1).default(100),
 });
 
-async function getCourse(courseId: number, tid: number) {
-  return (await db.select().from(courses).where(and(eq(courses.id, courseId), eq(courses.institutionId, tid))).limit(1))[0];
+async function getCourse(courseId: number) {
+  return (await db.select().from(courses).where(and(eq(courses.id, courseId))).limit(1))[0];
 }
 
 function canTeachCourse(req: import('express').Request, course: typeof courses.$inferSelect) {
   const role = req.user!.role;
-  if (role === 'INSTITUTION_ADMIN' || role === 'ACADEMIC_MANAGER' || role === 'PLATFORM_SUPER_ADMIN') return true;
+  if (role === 'INSTITUTION_ADMIN' || role === 'ACADEMIC_MANAGER') return true;
   return course.teacherId === req.user!.id || course.taId === req.user!.id;
 }
 
-async function decorate(a: typeof assignments.$inferSelect, tid: number, req: import('express').Request) {
-  const course = await getCourse(a.courseId, tid);
+async function decorate(a: typeof assignments.$inferSelect, req: import('express').Request) {
+  const course = await getCourse(a.courseId);
   const subs = await db.select().from(submissions).where(eq(submissions.assignmentId, a.id));
   const enrolled = (await db.select().from(enrollments).where(eq(enrollments.courseId, a.courseId))).length;
   const mySubmission =
@@ -56,46 +56,40 @@ async function studentOf(id: number) {
 }
 
 assignmentsRouter.get('/', async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  let rows = await db
+    let rows = await db
     .select()
     .from(assignments)
-    .where(eq(assignments.institutionId, tid))
+    
     .orderBy(asc(assignments.dueAt));
-  const visible = await visibleCourseIds(req, tid);
+  const visible = await visibleCourseIds(req);
   if (visible) rows = rows.filter((a) => visible.includes(a.courseId));
   if (req.user!.role === 'PARENT') {
     return res.status(403).json({ error: 'صفحة أولياء الأمور من لوحة المتابعة' });
   }
-  res.json(await Promise.all(rows.map((a) => decorate(a, tid, req))));
+  res.json(await Promise.all(rows.map((a) => decorate(a, req))));
 });
 
-assignmentsRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const parsed = assignmentSchema.safeParse(req.body);
+assignmentsRouter.post('/', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
+    const parsed = assignmentSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
-  const course = await getCourse(parsed.data.courseId, tid);
+  const course = await getCourse(parsed.data.courseId);
   if (!course) return res.status(404).json({ error: 'الكورس غير موجود' });
   if (!canTeachCourse(req, course)) return res.status(403).json({ error: 'ليس لديك صلاحية على هذا الكورس' });
   const row = (await db
     .insert(assignments)
-    .values({ ...parsed.data, institutionId: tid, teacherId: req.user!.id })
+    .values({ ...parsed.data, teacherId: req.user!.id })
     .returning())[0];
   const students = (await db.select().from(enrollments).where(eq(enrollments.courseId, course.id))).map((e) => e.studentId);
-  await notifyMany(tid, students, `واجب جديد: ${row.titleAr}`, `في كورس ${course.titleAr} — الموعد النهائي ${new Date(row.dueAt).toLocaleDateString('ar-EG-u-nu-latn')}`, 'assignment', '/app/assignments');
-  res.status(201).json(await decorate(row, tid, req));
+  await notifyMany(students, `واجب جديد: ${row.titleAr}`, `في كورس ${course.titleAr} — الموعد النهائي ${new Date(row.dueAt).toLocaleDateString('ar-EG-u-nu-latn')}`, 'assignment', '/app/assignments');
+  res.status(201).json(await decorate(row, req));
 });
 
 assignmentsRouter.get('/:id', async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
-  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id), eq(assignments.institutionId, tid))).limit(1))[0];
+    const id = Number(req.params.id);
+  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id))).limit(1))[0];
   if (!a) return res.status(404).json({ error: 'الواجب غير موجود' });
-  const course = await getCourse(a.courseId, tid);
-  const visible = await visibleCourseIds(req, tid);
+  const course = await getCourse(a.courseId);
+  const visible = await visibleCourseIds(req);
   if (visible && course && !visible.includes(course.id)) return res.status(403).json({ error: 'غير مصرح' });
   const subRows = await db
     .select()
@@ -103,32 +97,28 @@ assignmentsRouter.get('/:id', async (req, res) => {
     .where(eq(submissions.assignmentId, id))
     .orderBy(desc(submissions.submittedAt));
   const subs = await Promise.all(subRows.map(async (s) => ({ ...s, student: await studentOf(s.studentId) })));
-  const base = await decorate(a, tid, req);
+  const base = await decorate(a, req);
   // Students only ever see their own submission.
   const visibleSubs = req.user!.role === 'STUDENT' ? subs.filter((s) => s.studentId === req.user!.id) : subs;
   res.json({ ...base, submissions: visibleSubs });
 });
 
-assignmentsRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
-  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id), eq(assignments.institutionId, tid))).limit(1))[0];
+assignmentsRouter.patch('/:id', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
+    const id = Number(req.params.id);
+  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id))).limit(1))[0];
   if (!a) return res.status(404).json({ error: 'غير موجود' });
-  const course = await getCourse(a.courseId, tid);
+  const course = await getCourse(a.courseId);
   if (course && !canTeachCourse(req, course)) return res.status(403).json({ error: 'ليس لديك صلاحية' });
   const parsed = assignmentSchema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   const updated = (await db.update(assignments).set({ ...parsed.data, updatedAt: Date.now() }).where(eq(assignments.id, id)).returning())[0];
-  res.json(await decorate(updated, tid, req));
+  res.json(await decorate(updated, req));
 });
 
-assignmentsRouter.delete('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
+assignmentsRouter.delete('/:id', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
+    const id = Number(req.params.id);
   await db.delete(submissions).where(eq(submissions.assignmentId, id));
-  await db.delete(assignments).where(and(eq(assignments.id, id), eq(assignments.institutionId, tid)));
+  await db.delete(assignments).where(and(eq(assignments.id, id)));
   res.json({ ok: true });
 });
 
@@ -139,10 +129,8 @@ const submissionSchema = z.object({
 });
 
 assignmentsRouter.post('/:id/submissions', requireRoles('STUDENT'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const id = Number(req.params.id);
-  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id), eq(assignments.institutionId, tid))).limit(1))[0];
+    const id = Number(req.params.id);
+  const a = (await db.select().from(assignments).where(and(eq(assignments.id, id))).limit(1))[0];
   if (!a) return res.status(404).json({ error: 'الواجب غير موجود' });
   const enrolled = (await db
     .select()
@@ -174,12 +162,12 @@ assignmentsRouter.post('/:id/submissions', requireRoles('STUDENT'), async (req, 
   } else {
     row = (await db
       .insert(submissions)
-      .values({ institutionId: tid, assignmentId: id, studentId: req.user!.id, ...parsed.data })
+      .values({ assignmentId: id, studentId: req.user!.id, ...parsed.data })
       .returning())[0];
   }
-  const course = await getCourse(a.courseId, tid);
+  const course = await getCourse(a.courseId);
   const recipients = [course?.teacherId, course?.taId].filter(Boolean) as number[];
-  await notifyMany(tid, recipients, `تسليم جديد: ${a.titleAr}`, `سلّم ${req.user!.fullName} واجب ${course?.titleAr || ''}`, 'submission', '/app/assignments');
+  await notifyMany(recipients, `تسليم جديد: ${a.titleAr}`, `سلّم ${req.user!.fullName} واجب ${course?.titleAr || ''}`, 'submission', '/app/assignments');
   res.status(201).json({ ...row, student: await studentOf(row.studentId) });
 });
 
@@ -190,13 +178,11 @@ const gradeSchema = z.object({
 
 assignmentsRouter.post(
   '/:id/submissions/:submissionId/grade',
-  requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'),
+  requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'),
   async (req, res) => {
-    const tid = requireTenant(req, res);
-    if (!tid) return;
-    const a = (await db.select().from(assignments).where(eq(assignments.id, Number(req.params.id))).limit(1))[0];
+        const a = (await db.select().from(assignments).where(eq(assignments.id, Number(req.params.id))).limit(1))[0];
     if (!a) return res.status(404).json({ error: 'الواجب غير موجود' });
-    const course = await getCourse(a.courseId, tid);
+    const course = await getCourse(a.courseId);
     if (course && !canTeachCourse(req, course)) return res.status(403).json({ error: 'ليس لديك صلاحية تصحيح هذا الواجب' });
     const parsed = gradeSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'درجة غير صحيحة' });
@@ -204,33 +190,31 @@ assignmentsRouter.post(
     const sub = (await db
       .update(submissions)
       .set({ score: parsed.data.score, feedback: parsed.data.feedback, status: 'graded', gradedAt: Date.now(), gradedBy: req.user!.id })
-      .where(and(eq(submissions.id, Number(req.params.submissionId)), eq(submissions.institutionId, tid)))
+      .where(and(eq(submissions.id, Number(req.params.submissionId))))
       .returning())[0];
     if (!sub) return res.status(404).json({ error: 'التسليم غير موجود' });
-    await notify(tid, sub.studentId, `تم تصحيح واجب: ${a.titleAr}`, `درجتك: ${parsed.data.score} من ${a.maxScore}`, 'grade', '/app/grades');
+    await notify(sub.studentId, `تم تصحيح واجب: ${a.titleAr}`, `درجتك: ${parsed.data.score} من ${a.maxScore}`, 'grade', '/app/grades');
     res.json({ ...sub, student: await studentOf(sub.studentId) });
   },
 );
 
 /** Grading inbox: pending submissions for courses the caller teaches. */
-assignmentsRouter.get('/inbox/pending', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
-  const tid = requireTenant(req, res);
-  if (!tid) return;
-  const visible = await visibleCourseIds(req, tid);
+assignmentsRouter.get('/inbox/pending', requireRoles('INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
+    const visible = await visibleCourseIds(req);
   const rows = (await db
     .select()
     .from(assignments)
-    .where(eq(assignments.institutionId, tid))).filter((a) => !visible || visible.includes(a.courseId));
+    ).filter((a) => !visible || visible.includes(a.courseId));
   const courseIds = new Set(rows.map((a) => a.id));
   const pending = (await db
     .select()
     .from(submissions)
-    .where(and(eq(submissions.institutionId, tid), eq(submissions.status, 'submitted')))
+    .where(and(eq(submissions.status, 'submitted')))
     .orderBy(desc(submissions.submittedAt))).filter((s) => courseIds.has(s.assignmentId));
   res.json(
     await Promise.all(pending.map(async (s) => {
       const a = rows.find((x) => x.id === s.assignmentId)!;
-      const course = await getCourse(a.courseId, tid);
+      const course = await getCourse(a.courseId);
       return {
         ...s,
         student: await studentOf(s.studentId),

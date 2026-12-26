@@ -5,11 +5,11 @@
  *  primary #7a1b3d · primaryDark #4e0f27 · secondary #f48e06 ·
  *  surfaceLight #faf6f2 · surfaceDark #141012 · ink #1f1a1c · emerald #059669
  *
- * Each institution stores its own tokens; `applyTheme` writes them as CSS
+ * The institute stores its own tokens; `applyTheme` writes them as CSS
  * variables so the whole UI re-brands live.
  */
 
-export interface InstitutionTheme {
+export interface InstituteTheme {
   primary: string;
   primaryDark: string;
   secondary: string;
@@ -19,7 +19,7 @@ export interface InstitutionTheme {
   success: string;
 }
 
-export const CHI_THEME: InstitutionTheme = {
+export const CHI_THEME: InstituteTheme = {
   primary: '#7a1b3d',
   primaryDark: '#4e0f27',
   secondary: '#f48e06',
@@ -29,7 +29,7 @@ export const CHI_THEME: InstitutionTheme = {
   success: '#059669',
 };
 
-export const THEME_PRESETS: Array<{ id: string; labelAr: string; hint: string; theme: InstitutionTheme }> = [
+export const THEME_PRESETS: Array<{ id: string; labelAr: string; hint: string; theme: InstituteTheme }> = [
   {
     id: 'chi',
     labelAr: 'ثيم معهد CHI',
@@ -89,7 +89,7 @@ export const READER_MODES: Record<ReaderMode, { labelAr: string; paper: string; 
 /** Reader highlight colors (official). */
 export const HIGHLIGHT_COLORS = ['#fde047', '#86efac', '#f9a8d4', '#93c5fd'];
 
-const VAR_MAP: Record<keyof InstitutionTheme, string> = {
+const VAR_MAP: Record<keyof InstituteTheme, string> = {
   primary: '--color-primary',
   primaryDark: '--color-primary-dark',
   secondary: '--color-accent',
@@ -99,11 +99,11 @@ const VAR_MAP: Record<keyof InstitutionTheme, string> = {
   success: '--color-success',
 };
 
-export function applyTheme(theme: Partial<InstitutionTheme> | null | undefined) {
+export function applyTheme(theme: Partial<InstituteTheme> | null | undefined) {
   if (!theme || typeof document === 'undefined') return;
   const merged = { ...CHI_THEME, ...theme };
   const root = document.documentElement;
-  for (const [key, cssVar] of Object.entries(VAR_MAP) as Array<[keyof InstitutionTheme, string]>) {
+  for (const [key, cssVar] of Object.entries(VAR_MAP) as Array<[keyof InstituteTheme, string]>) {
     root.style.setProperty(cssVar, merged[key]);
   }
   document.body.style.backgroundColor = merged.surfaceLight;
