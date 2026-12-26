@@ -51,3 +51,8 @@ Design decisions are justified by three facts about this product:
 - No fake functionality: every control must do something real. (The
   assignment "attachment name" field is explicitly labeled as a reference
   until real file upload ships — see Phase 1 roadmap.)
+- The product is the LMS only — there is **no public institute website**.
+  `/` redirects to `/login`, which is a single quiet sign-in card (real
+  institute logo from `apps/web/public/logo.png`, institution picker,
+  email/password, demo quick-login). Marketing-style presentation pages
+  ("about the institute", "contact us") are out of scope.
