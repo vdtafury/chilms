@@ -1,27 +1,29 @@
 import {
-  BookOpen,
-  Building2,
+  ArrowRight,
+  Briefcase,
+  CircuitBoard,
+  Code,
+  ExternalLink,
   Eye,
   EyeOff,
   GraduationCap,
-  Layers,
+  HardHat,
   Lock,
   Mail,
+  MapPin,
   Sparkles,
-  Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Button, Field, Input, Modal, Select, useToast } from '../components/ui';
-import { INSTITUTION_TYPE_LABELS } from '../components/ui';
+import { Button, Field, Input, Select } from '../components/ui';
 import { applyTheme } from '../theme';
 import type { PublicInstitution } from '../types';
 
 const DEMO_ACCOUNTS: Array<{ label: string; email: string; slug?: string; hint: string }> = [
   { label: 'مدير المنصة', email: 'super@chilms.io', hint: 'PLATFORM_SUPER_ADMIN' },
-  { label: 'مدير المؤسسة', email: 'admin@chi.edu', slug: 'chi', hint: 'CHI — Institution Admin' },
+  { label: 'مدير المعهد', email: 'admin@chi.edu', slug: 'chi', hint: 'Institution Admin — CHI' },
   { label: 'المدير الأكاديمي', email: 'manager@chi.edu', slug: 'chi', hint: 'Academic Manager' },
   { label: 'مدرّس الحاسب', email: 'teacher.cs@chi.edu', slug: 'chi', hint: 'Teacher — CS' },
   { label: 'معيد', email: 'ta@chi.edu', slug: 'chi', hint: 'Teaching Assistant' },
@@ -29,17 +31,33 @@ const DEMO_ACCOUNTS: Array<{ label: string; email: string; slug?: string; hint: 
   { label: 'ولي أمر', email: 'parent@chi.edu', slug: 'chi', hint: 'Parent — هاني حسان' },
 ];
 
-const FEATURES = [
-  { icon: <Layers size={18} />, title: 'نظام واحد لكل المؤسسات', desc: 'جامعة، مدرسة، سنتر أو أكاديمية — Multi-Tenant SaaS من اليوم الأول' },
-  { icon: <Users size={18} />, title: '7 أدوار متكاملة', desc: 'من مدير المنصة إلى ولي الأمر، بصلاحيات واضحة ومعزولة' },
-  { icon: <BookOpen size={18} />, title: 'قارئ تفاعلي', desc: 'تظليل وملاحظات و3 أوضاع قراءة: نهاري، دافئ، وليلي' },
-  { icon: <Sparkles size={18} />, title: 'ثيم كل مؤسسة', desc: 'الثيم الافتراضي بعنابي CHI والذهبي — وقابل للتخصيص بالكامل' },
+const DIVISION_ROWS = [
+  {
+    icon: <HardHat size={20} />,
+    color: '#eab830',
+    name: 'شعبة الهندسة',
+    desc: 'مدنية · معمارية · حاسبات وإلكترونيات',
+    years: '5 سنوات',
+  },
+  {
+    icon: <Code size={20} />,
+    color: '#00c451',
+    name: 'شعبة الحاسبات والمعلومات',
+    desc: 'علوم الحاسب ومساراتها الحديثة',
+    years: '4 سنوات',
+  },
+  {
+    icon: <Briefcase size={20} />,
+    color: '#d80089',
+    name: 'شعبة إدارة الأعمال ونظم المعلومات',
+    desc: 'بالعربية وبالإنجليزية',
+    years: '4 سنوات',
+  },
 ];
 
 export default function LoginPage() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const toast = useToast();
   const [institutions, setInstitutions] = useState<PublicInstitution[]>([]);
   const [slug, setSlug] = useState('');
   const [email, setEmail] = useState('');
@@ -47,18 +65,13 @@ export default function LoginPage() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [registerOpen, setRegisterOpen] = useState(false);
-  const [regLoading, setRegLoading] = useState(false);
-  const [reg, setReg] = useState({
-    nameAr: '', nameEn: '', type: 'university', email: '', phone: '',
-    adminName: '', adminEmail: '', adminPassword: 'demo1234',
-  });
 
   useEffect(() => {
     if (user) navigate('/app/dashboard', { replace: true });
   }, [user, navigate]);
 
   useEffect(() => {
+    document.title = 'بوابة طلاب معهد القاهرة العالي | تسجيل الدخول';
     api<PublicInstitution[]>('/institutions/public', { skipTenant: true })
       .then((rows) => {
         setInstitutions(rows);
@@ -99,144 +112,123 @@ export default function LoginPage() {
     void submit(undefined, { email: acc.email, slug: s });
   };
 
-  const submitRegister = async () => {
-    setRegLoading(true);
-    try {
-      const res = await api<{ institution: { slug: string } }>('/institutions/register', {
-        method: 'POST',
-        skipTenant: true,
-        body: {
-          nameAr: reg.nameAr,
-          nameEn: reg.nameEn,
-          type: reg.type,
-          email: reg.email,
-          phone: reg.phone,
-          admin: { fullName: reg.adminName, email: reg.adminEmail, password: reg.adminPassword },
-        },
-      });
-      toast('تم إنشاء مؤسستك التجريبية بنجاح');
-      setRegisterOpen(false);
-      setSlug(res.institution.slug);
-      setEmail(reg.adminEmail);
-      setPassword(reg.adminPassword);
-      const fresh = await api<PublicInstitution[]>('/institutions/public', { skipTenant: true });
-      setInstitutions(fresh);
-      setReg({ nameAr: '', nameEn: '', type: 'university', email: '', phone: '', adminName: '', adminEmail: '', adminPassword: 'demo1234' });
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'فشل التسجيل', 'error');
-    } finally {
-      setRegLoading(false);
-    }
-  };
-
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      {/* Brand panel */}
+      {/* Institute brand panel */}
       <section className="relative hidden overflow-hidden bg-gradient-to-br from-primary via-primary-dark to-[#2a0817] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div
-          className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl"
-          aria-hidden
-        />
-        <div
-          className="pointer-events-none absolute -bottom-40 left-1/3 h-[28rem] w-[28rem] rounded-full bg-primary/40 blur-3xl"
-          aria-hidden
-        />
+        <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" aria-hidden />
+        <div className="pointer-events-none absolute -bottom-40 left-1/3 h-[28rem] w-[28rem] rounded-full bg-primary/40 blur-3xl" aria-hidden />
+        <span className="pointer-events-none absolute bottom-24 left-4 select-none text-[150px] font-extrabold leading-none text-white/[0.05]" dir="ltr" aria-hidden>
+          CHI
+        </span>
+
         <div className="relative z-10">
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-amber-600 text-2xl font-extrabold text-white shadow-lg" dir="ltr">
               C
             </span>
             <div>
-              <p className="text-2xl font-extrabold leading-6" dir="ltr">
-                CHILMS
+              <p className="text-xl font-extrabold leading-6">معهد القاهرة العالي</p>
+              <p className="text-[11px] text-white/60" dir="ltr">
+                Cairo Higher Institute · CHI
               </p>
-              <p className="text-xs text-white/60">Learning Management Platform</p>
             </div>
           </div>
         </div>
 
         <div className="relative z-10 max-w-xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-accent">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-accent ring-1 ring-white/15">
             <GraduationCap size={15} />
-            المؤسسة الأولى: معهد CHI — جامعة
+            منذ عام 1995 · التجمع الأول — القاهرة الجديدة
           </span>
-          <h1 className="mt-5 text-[42px] font-extrabold leading-[1.25]">
-            نظام تعليمي واحد،
+          <h1 className="mt-5 text-[36px] font-extrabold leading-[1.3]">
+            للهندسة وعلوم الحاسب
             <br />
-            <span className="text-accent">لكل مؤسسة تعليمية</span>
+            <span className="text-accent">والإدارة</span>
           </h1>
-          <p className="mt-4 text-[15px] leading-8 text-white/70">
-            بنينا CHILMS كمنصة SaaS متعددة المؤسسات (Multi-Tenant): كل مؤسسة بهيكلها
-            الأكاديمي الخاص ومستخدميها وثيمها، على نواة مشتركة واحدة — تبدأ بجامعة،
-            وتتمدد إلى مدارس وسناتر وأكاديميات دون إعادة بناء.
+          <p className="mt-3 text-lg font-bold text-white/85">بداية الطريق لسوق العمل الفعلي</p>
+          <p className="mt-3 text-[15px] leading-8 text-white/70">
+            ثلاث شعب دراسية بنظام الساعات المعتمدة تمنح درجة البكالوريوس بدرجات معادلة من المجلس
+            الأعلى للجامعات — هذه بوابتك الرقمية لموادك الدراسية وواجباتك ودرجاتك ومكتبة المعهد.
           </p>
 
-          <div className="mt-9 grid gap-4 sm:grid-cols-2">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 backdrop-blur-sm">
-                <span className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-xl bg-accent/90 text-white">
-                  {f.icon}
+          <div className="mt-8 space-y-3">
+            {DIVISION_ROWS.map((d) => (
+              <div key={d.name} className="flex items-center gap-3.5 rounded-2xl bg-white/[0.06] p-3.5 ring-1 ring-white/10 backdrop-blur-sm">
+                <span
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md"
+                  style={{ background: `linear-gradient(135deg, ${d.color}, ${d.color}bb)` }}
+                >
+                  {d.icon}
                 </span>
-                <h3 className="text-sm font-bold">{f.title}</h3>
-                <p className="mt-1 text-xs leading-5 text-white/60">{f.desc}</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-extrabold leading-snug">{d.name}</p>
+                  <p className="truncate text-xs text-white/60">{d.desc}</p>
+                </div>
+                <span className="num shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold">{d.years}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <p className="relative z-10 text-xs text-white/40">
-          CHILMS © 2026 — Institution-Agnostic LMS · Phase 0: CHI pilot tenant
-        </p>
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 text-xs text-white/45">
+          <span className="flex items-center gap-1.5">
+            <MapPin size={13} />
+            قطعة (2) – مركز خدمات البنفسج (2) – التجمع الأول
+          </span>
+          <span dir="ltr">info@chi.edu.eg</span>
+        </div>
       </section>
 
       {/* Form panel */}
       <section className="flex items-center justify-center bg-surface px-4 py-10 dark:bg-surface-dark sm:px-8">
         <div className="w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
+          <Link
+            to="/"
+            className="mb-6 inline-flex items-center gap-1.5 text-[13px] font-bold text-primary transition hover:underline dark:text-accent"
+          >
+            <ArrowRight size={15} />
+            العودة إلى الصفحة الرئيسية للمعهد
+          </Link>
+
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark text-xl font-extrabold text-accent" dir="ltr">
               C
             </span>
             <div>
-              <p className="text-xl font-extrabold text-primary dark:text-white" dir="ltr">
-                CHILMS
-              </p>
-              <p className="text-xs text-ink/50 dark:text-white/50">نظام إدارة التعلم</p>
+              <p className="text-lg font-extrabold leading-6 text-primary dark:text-white">معهد القاهرة العالي</p>
+              <p className="text-[11px] text-ink/50 dark:text-white/50">للهندسة وعلوم الحاسب والإدارة</p>
             </div>
           </div>
 
-          <h2 className="text-[26px] font-extrabold text-ink dark:text-white">تسجيل الدخول</h2>
-          <p className="mt-1.5 text-sm text-ink/55 dark:text-white/55">
-            اختر مؤسستك ثم سجّل بالبريد وكلمة المرور الخاصة بك.
+          <h2 className="text-[26px] font-extrabold text-ink dark:text-white">بوابة طلاب المعهد</h2>
+          <p className="mt-1.5 text-sm leading-7 text-ink/55 dark:text-white/55">
+            سجّل دخولك بحسابك الأكاديمي لمتابعة موادك وواجباتك ودرجاتك وكتب مكتبة المعهد.
           </p>
 
           <form onSubmit={(e) => void submit(e)} className="mt-7 space-y-4">
-            <Field label="المؤسسة التعليمية">
+            <Field label="الدخول إلى">
               <div className="relative">
-                <Building2 size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50" />
-                <Select
-                  value={slug}
-                  onChange={(e) => onSlugChange(e.target.value)}
-                  className="pe-10"
-                  aria-label="المؤسسة"
-                >
-                  <option value="">— دخول المنصة (للمدير العام فقط) —</option>
+                <GraduationCap size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50" />
+                <Select value={slug} onChange={(e) => onSlugChange(e.target.value)} className="pe-10" aria-label="الجهة">
+                  <option value="">— حساب إدارة المنصة —</option>
                   {institutions.map((i) => (
                     <option key={i.slug} value={i.slug}>
-                      {i.nameAr} ({INSTITUTION_TYPE_LABELS[i.type] || i.type})
+                      {i.nameAr}
                     </option>
                   ))}
                 </Select>
               </div>
             </Field>
 
-            <Field label="البريد الإلكتروني">
+            <Field label="البريد الإلكتروني الأكاديمي">
               <div className="relative">
                 <Mail size={17} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50" />
                 <Input
                   type="email"
                   dir="ltr"
                   className="pe-10 text-left"
-                  placeholder="name@institution.edu"
+                  placeholder="name@chi.edu.eg"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -273,22 +265,26 @@ export default function LoginPage() {
             )}
 
             <Button type="submit" className="w-full py-3" disabled={loading}>
-              {loading ? 'جارٍ الدخول…' : 'دخول المنصة'}
+              <GraduationCap size={17} />
+              {loading ? 'جارٍ الدخول…' : 'دخول بوابة المعهد'}
             </Button>
           </form>
 
-          <button
-            type="button"
-            onClick={() => setRegisterOpen(true)}
-            className="mt-4 w-full rounded-xl border border-dashed border-primary/40 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/5 dark:hover:bg-white/5"
+          <a
+            href="https://apps.chi.edu.eg/chiapplicant/"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-primary/40 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/5 dark:text-accent dark:hover:bg-white/5"
           >
-            + سجّل مؤسستك كمؤسسة تجريبية جديدة (Self-Service)
-          </button>
+            <Sparkles size={16} />
+            طالب جديد؟ طلب الالتحاق بالمعهد
+            <ExternalLink size={14} className="opacity-60" />
+          </a>
 
           {/* Demo quick access */}
           <div className="mt-8 rounded-2xl border border-primary/10 bg-white p-4 dark:border-white/10 dark:bg-white/[0.04]">
             <p className="text-[13px] font-bold text-ink/70 dark:text-white/70">
-              دخول تجريبي سريع — كلمة المرور: <span className="num text-primary dark:text-accent" dir="ltr">demo1234</span>
+              حسابات تجريبية لاستكشاف البوابة — كلمة المرور: <span className="num text-primary dark:text-accent" dir="ltr">demo1234</span>
             </p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {DEMO_ACCOUNTS.map((acc) => (
@@ -305,75 +301,14 @@ export default function LoginPage() {
               ))}
             </div>
             <p className="mt-3 text-[11px] leading-5 text-ink/45 dark:text-white/45">
-              حسابات CHI الحالية: admin@chi.edu (مدير المؤسسة) · manager@chi.edu (مدير أكاديمي) ·
-              teacher.cs@chi.edu (مدرّس حاسب) · ta@chi.edu (معيد) · omar@chi.edu (طالب) · parent@chi.edu (ولي أمر)
+              <CircuitBoard size={12} className="ms-0.5 inline text-primary/50" />
+              حسابات طلاب وهيئة تدريس المعهد التجريبية: <span dir="ltr">admin@chi.edu</span> (إدارة) ·{' '}
+              <span dir="ltr">teacher.cs@chi.edu</span> (مدرّس) · <span dir="ltr">omar@chi.edu</span> (طالب) ·{' '}
+              <span dir="ltr">parent@chi.edu</span> (ولي أمر)
             </p>
           </div>
         </div>
       </section>
-
-      {/* Self-service registration */}
-      <Modal
-        open={registerOpen}
-        onClose={() => setRegisterOpen(false)}
-        title="تسجيل مؤسسة جديدة"
-        subtitle="أنشئ حساب مؤسستك التجريبي وابدأ فوراً — ستكون مدير المؤسسة الأول"
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setRegisterOpen(false)}>
-              إلغاء
-            </Button>
-            <Button onClick={() => void submitRegister()} disabled={regLoading}>
-              {regLoading ? 'جارٍ الإنشاء…' : 'إنشاء المؤسسة'}
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="اسم المؤسسة (عربي)">
-              <Input value={reg.nameAr} onChange={(e) => setReg({ ...reg, nameAr: e.target.value })} placeholder="مثال: سنتر النور التعليمي" />
-            </Field>
-            <Field label="الاسم بالإنجليزية">
-              <Input value={reg.nameEn} onChange={(e) => setReg({ ...reg, nameEn: e.target.value })} placeholder="AlNoor Center" dir="ltr" />
-            </Field>
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="نوع المؤسسة">
-              <Select value={reg.type} onChange={(e) => setReg({ ...reg, type: e.target.value })}>
-                {Object.entries(INSTITUTION_TYPE_LABELS).map(([v, l]) => (
-                  <option key={v} value={v}>
-                    {l}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="بريد المؤسسة">
-              <Input type="email" dir="ltr" placeholder="info@mycenter.edu" value={reg.email} onChange={(e) => setReg({ ...reg, email: e.target.value })} />
-            </Field>
-          </div>
-          <div className="rounded-xl bg-primary/[0.05] p-4 dark:bg-white/[0.04]">
-            <p className="mb-3 text-[13px] font-bold text-primary dark:text-accent">حساب مدير المؤسسة</p>
-            <div className="space-y-4">
-              <Field label="اسم المدير">
-                <Input value={reg.adminName} onChange={(e) => setReg({ ...reg, adminName: e.target.value })} placeholder="الاسم بالكامل" />
-              </Field>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="البريد الإلكتروني للمدير">
-                  <Input type="email" dir="ltr" placeholder="admin@mycenter.edu" value={reg.adminEmail} onChange={(e) => setReg({ ...reg, adminEmail: e.target.value })} />
-                </Field>
-                <Field label="كلمة المرور">
-                  <Input dir="ltr" value={reg.adminPassword} onChange={(e) => setReg({ ...reg, adminPassword: e.target.value })} />
-                </Field>
-              </div>
-            </div>
-          </div>
-          <p className="text-xs leading-6 text-ink/50 dark:text-white/50">
-            تُنشأ المؤسسة في وضع <b>تجريبي (Trial)</b> بثيم CHI الافتراضي. بعد الدخول يمكنك بناء
-            الهيكل الأكاديمي المناسب لنوع مؤسستك وإضافة المستخدمين والكورسات.
-          </p>
-        </div>
-      </Modal>
     </div>
   );
 }

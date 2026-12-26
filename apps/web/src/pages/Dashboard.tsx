@@ -42,8 +42,9 @@ export default function DashboardPage() {
   );
 
   useEffect(() => {
-    document.title = 'الرئيسية | CHILMS';
-  }, []);
+    document.title =
+      institution?.slug === 'chi' ? 'بوابة معهد القاهرة العالي | الرئيسية' : 'الرئيسية | CHILMS';
+  }, [institution?.slug]);
 
   if (loading) return <LoadingCenter text="جارٍ تجهيز لوحتك…" />;
   if (error || !data) {
