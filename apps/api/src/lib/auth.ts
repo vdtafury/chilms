@@ -34,7 +34,16 @@ declare global {
   }
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'chilms-dev-secret-change-in-production';
+const IS_PROD = process.env.NODE_ENV === 'production' || process.env.VERCEL === '1';
+
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET?.trim();
+  if (secret && secret.length >= 32) return secret;
+  if (IS_PROD) {
+    throw new Error('JWT_SECRET must be set (>= 32 chars) in production environments');
+  }
+  return secret || 'chilms-dev-secret-change-in-production';
+}
 
 export const hashPassword = (plain: string) => bcrypt.hashSync(plain, 10);
 export const verifyPassword = (plain: string, hash: string) => bcrypt.compareSync(plain, hash);
@@ -42,7 +51,7 @@ export const verifyPassword = (plain: string, hash: string) => bcrypt.compareSyn
 export function signToken(user: AuthUser) {
   return jwt.sign(
     { sub: user.id, role: user.role, institutionId: user.institutionId, email: user.email },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' },
   );
 }
@@ -62,7 +71,7 @@ export async function authMw(req: Request, res: Response, next: NextFunction) {
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return res.status(401).json({ error: 'غير مصرح — سجل الدخول أولاً' });
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number };
+    const payload = jwt.verify(token, getJwtSecret()) as unknown as { sub: number };
     const row = (await db.select().from(users).where(eq(users.id, payload.sub)).limit(1))[0];
     if (!row || row.status !== 'active') return res.status(401).json({ error: 'انتهت الجلسة أو تم إيقاف الحساب' });
     req.user = toAuthUser(row);
