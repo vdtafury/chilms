@@ -82,11 +82,10 @@ function SuperAdminHome({ data }: { data: DashboardStats }) {
           </Link>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={<Building2 size={20} />} label="إجمالي المؤسسات" value={num(data.institutionsTotal)} hint={`${num(data.institutionsActive)} نشطة · ${num(data.institutionsTrial)} تجريبية`} />
         <StatCard icon={<Users size={20} />} label="مستخدمو المنصة" value={num(data.usersTotal)} hint="عبر كل المؤسسات" color="#065f46" />
         <StatCard icon={<GraduationCap size={20} />} label="الكورسات المنشورة" value={num(data.coursesTotal)} color="#b45309" />
-        <StatCard icon={<Sparkles size={20} />} label="نموذج المنتج" value="SaaS" hint="تسجيل ذاتي + إدارة مركزية" color="#1e40af" />
       </div>
 
       <Card className="mt-6 overflow-hidden">
@@ -165,7 +164,7 @@ function InstitutionHome({ data, name }: { data: DashboardStats; name: string })
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={<Users size={20} />} label="الطلاب" value={num(data.studentsTotal)} hint={`${num(data.usersTotal)} مستخدم إجمالاً`} />
         <StatCard icon={<GraduationCap size={20} />} label="المدرسون والمعيدون" value={num(data.teachersTotal)} color="#065f46" />
         <StatCard icon={<BookOpen size={20} />} label="الكورسات" value={num(data.coursesTotal)} hint={`${num(data.booksTotal)} كتاب في المكتبة`} color="#b45309" />
@@ -254,7 +253,7 @@ function TeacherHome({ data, name }: { data: DashboardStats; name: string; insti
         title={`أهلاً، ${name}`}
         subtitle="كورساتك ومهام التصحيح المعلقة في لمحة واحدة"
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(data.coursesTotal)} />
         <StatCard icon={<FileCheck2 size={20} />} label="بانتظار التصحيح" value={num(data.pendingGrading)} hint="تسليمات جديدة" color="#b45309" />
         <StatCard icon={<CheckCircle2 size={20} />} label="تم تصحيحها" value={num(data.gradedCount)} color="#065f46" />
@@ -324,7 +323,7 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
     <div className="animate-fade-up">
       <PageHeader title={`صباح الخير يا ${name.split(' ')[0]}`} subtitle="تابع كورساتك وواجباتك ودرجاتك من مكان واحد" />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(summary.coursesCount ?? courses.length)} />
         <StatCard icon={<ClipboardList size={20} />} label="واجبات لم تُسلّم" value={num(summary.pendingCount)} hint={(summary.overdueCount || 0) > 0 ? `${num(summary.overdueCount)} منها متأخر` : 'كل شيء تحت السيطرة'} color={(summary.overdueCount || 0) > 0 ? '#dc2626' : '#b45309'} />
         <StatCard icon={<Award size={20} />} label="المتوسط العام" value={summary.averagePercent ? `${summary.averagePercent}%` : '—'} hint={`${num(summary.gradedCount)} واجبات مُصححة`} color="#065f46" />
