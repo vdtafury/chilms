@@ -115,16 +115,10 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
       {/* Institute brand panel */}
-      <section className="relative hidden overflow-hidden bg-gradient-to-br from-primary via-primary-dark to-[#2a0817] text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="pointer-events-none absolute -left-32 -top-32 h-96 w-96 rounded-full bg-accent/20 blur-3xl" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-40 left-1/3 h-[28rem] w-[28rem] rounded-full bg-primary/40 blur-3xl" aria-hidden />
-        <span className="pointer-events-none absolute bottom-24 left-4 select-none text-[150px] font-extrabold leading-none text-white/[0.05]" dir="ltr" aria-hidden>
-          CHI
-        </span>
-
-        <div className="relative z-10">
+      <section className="hidden bg-primary-dark text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
+        <div>
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-accent to-amber-600 text-2xl font-extrabold text-white shadow-lg" dir="ltr">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-xl font-extrabold text-ink" dir="ltr" aria-hidden>
               C
             </span>
             <div>
@@ -136,42 +130,36 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="relative z-10 max-w-xl">
-          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-accent ring-1 ring-white/15">
-            <GraduationCap size={15} />
+        <div className="max-w-xl">
+          <p className="text-[13px] font-semibold text-white/65">
             منذ عام 1995 · التجمع الأول — القاهرة الجديدة
-          </span>
-          <h1 className="mt-5 text-[36px] font-extrabold leading-[1.3]">
+          </p>
+          <h1 className="mt-4 text-[34px] font-bold leading-[1.4]">
             للهندسة وعلوم الحاسب
             <br />
             <span className="text-accent">والإدارة</span>
           </h1>
-          <p className="mt-3 text-lg font-bold text-white/85">بداية الطريق لسوق العمل الفعلي</p>
-          <p className="mt-3 text-[15px] leading-8 text-white/70">
+          <p className="mt-3 text-lg font-semibold text-white/90">بداية الطريق لسوق العمل الفعلي</p>
+          <p className="mt-3 text-[15px] leading-8 text-white/75">
             ثلاث شعب دراسية بنظام الساعات المعتمدة تمنح درجة البكالوريوس بدرجات معادلة من المجلس
             الأعلى للجامعات — هذه بوابتك الرقمية لموادك الدراسية وواجباتك ودرجاتك ومكتبة المعهد.
           </p>
 
-          <div className="mt-8 space-y-3">
+          <ul className="mt-8 divide-y divide-white/10 border-y border-white/15">
             {DIVISION_ROWS.map((d) => (
-              <div key={d.name} className="flex items-center gap-3.5 rounded-2xl bg-white/[0.06] p-3.5 ring-1 ring-white/10 backdrop-blur-sm">
-                <span
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-md"
-                  style={{ background: `linear-gradient(135deg, ${d.color}, ${d.color}bb)` }}
-                >
-                  {d.icon}
+              <li key={d.name} className="flex items-center gap-3.5 py-3.5">
+                <span className="h-8 w-1 shrink-0 rounded-full" style={{ backgroundColor: d.color }} aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-bold leading-snug">{d.name}</span>
+                  <span className="block truncate text-xs text-white/60">{d.desc}</span>
                 </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-extrabold leading-snug">{d.name}</p>
-                  <p className="truncate text-xs text-white/60">{d.desc}</p>
-                </div>
-                <span className="num shrink-0 rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold">{d.years}</span>
-              </div>
+                <span className="num shrink-0 text-xs font-semibold text-white/65">{d.years}</span>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
 
-        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 text-xs text-white/45">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-5 text-xs text-white/55">
           <span className="flex items-center gap-1.5">
             <MapPin size={13} />
             قطعة (2) – مركز خدمات البنفسج (2) – التجمع الأول
@@ -192,7 +180,7 @@ export default function LoginPage() {
           </Link>
 
           <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-primary to-primary-dark text-xl font-extrabold text-accent" dir="ltr">
+            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-xl font-extrabold text-accent" dir="ltr" aria-hidden>
               C
             </span>
             <div>

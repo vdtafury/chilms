@@ -92,12 +92,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 left-5 z-[100] flex flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-5 left-5 z-[100] flex flex-col gap-2" aria-live="polite">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`animate-pop pointer-events-auto flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-pop ${
-              t.kind === 'success' ? 'bg-success' : 'bg-red-600'
+            className={`animate-pop pointer-events-auto flex items-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-white shadow-pop ${
+              t.kind === 'success' ? 'bg-success' : 'bg-red-700'
             }`}
           >
             {t.kind === 'success' ? <CheckCircle2 size={18} /> : <XCircle size={18} />}
@@ -114,12 +114,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 type BtnVariant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 
 const BTN_STYLES: Record<BtnVariant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-dark shadow-sm',
-  accent: 'bg-accent text-white hover:brightness-95 shadow-sm',
+  primary: 'bg-primary text-white hover:bg-primary-dark',
+  // Amber carries dark ink text: white on #f48e06 fails contrast.
+  accent: 'bg-accent text-ink hover:brightness-95',
   outline:
-    'border border-primary/25 bg-white text-primary hover:bg-primary/5 dark:bg-white/5 dark:text-inherit',
-  ghost: 'text-ink/70 hover:bg-primary/5 hover:text-primary dark:text-white/70',
-  danger: 'bg-red-600 text-white hover:bg-red-700',
+    'border border-ink/20 bg-white text-ink hover:border-primary hover:text-primary dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:border-accent dark:hover:text-accent',
+  ghost: 'text-ink/70 hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:text-accent',
+  danger: 'bg-red-700 text-white hover:bg-red-800',
 };
 
 export function Button({
@@ -129,7 +130,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant }) {
   return (
     <button
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${BTN_STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${BTN_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -148,15 +149,15 @@ export function Field({
 }) {
   return (
     <label className={`block ${className}`}>
-      <span className="mb-1.5 block text-[13px] font-semibold text-ink/80 dark:text-white/80">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-bold text-ink/85 dark:text-white/85">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-xs text-ink/45 dark:text-white/45">{hint}</span>}
+      {hint && <span className="mt-1 block text-xs leading-5 text-ink/60 dark:text-white/60">{hint}</span>}
     </label>
   );
 }
 
 const INPUT_CLS =
-  'w-full rounded-xl border border-primary/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/35 outline-none transition focus:border-primary/50 focus:ring-2 focus:ring-primary/15 dark:border-white/15 dark:bg-white/5 dark:text-white dark:placeholder:text-white/35';
+  'min-h-[44px] w-full rounded-lg border border-ink/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-white/40';
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${INPUT_CLS} ${props.className || ''}`} />;
@@ -183,8 +184,8 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${className}`}
-      style={{ backgroundColor: `${color}1a`, color }}
+      className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold ring-1 ring-inset ${className}`}
+      style={{ backgroundColor: `${color}14`, color, ['--tw-ring-color' as string]: `${color}40` }}
     >
       {children}
     </span>
@@ -238,18 +239,22 @@ export function Avatar({
   );
 }
 
-/* ---------------- Cards & stats ---------------- */
+/* ---------------- Panels & metrics ---------------- */
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-2xl border border-primary/10 bg-white shadow-card dark:border-white/10 dark:bg-white/[0.04] ${className}`}
+      className={`rounded-xl border border-ink/10 bg-white dark:border-white/10 dark:bg-white/[0.04] ${className}`}
     >
       {children}
     </div>
   );
 }
 
+/**
+ * A single metric: label, value, optional hint. The icon is a quiet
+ * glyph, not a colored tile — color (when passed) tints the glyph only.
+ */
 export function StatCard({
   icon,
   label,
@@ -264,19 +269,16 @@ export function StatCard({
   color?: string;
 }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[13px] font-medium text-ink/55 dark:text-white/55">{label}</p>
-          <p className="num mt-1 text-[28px] font-extrabold leading-none text-ink dark:text-white">{value}</p>
-          {hint && <p className="mt-2 text-xs text-ink/45 dark:text-white/45">{hint}</p>}
-        </div>
-        <span
-          className="flex h-11 w-11 items-center justify-center rounded-xl text-white"
-          style={{ backgroundColor: color }}
-        >
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 shrink-0" style={{ color }} aria-hidden>
           {icon}
         </span>
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-ink/60 dark:text-white/60">{label}</p>
+          <p className="num mt-0.5 text-[24px] font-bold leading-8 text-ink dark:text-white">{value}</p>
+          {hint && <p className="mt-0.5 text-xs leading-5 text-ink/55 dark:text-white/55">{hint}</p>}
+        </div>
       </div>
     </Card>
   );
@@ -292,10 +294,10 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3 border-b border-ink/10 pb-4 dark:border-white/10">
       <div>
-        <h1 className="text-2xl font-extrabold text-ink dark:text-white">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-ink/55 dark:text-white/55">{subtitle}</p>}
+        <h1 className="text-[22px] font-bold leading-8 text-ink dark:text-white">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-ink/65 dark:text-white/65">{subtitle}</p>}
       </div>
       {actions}
     </div>
@@ -314,12 +316,12 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-primary/20 bg-white/60 px-6 py-14 text-center dark:bg-white/[0.03]">
-      <span className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary dark:text-accent">
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-ink/20 bg-white/50 px-6 py-12 text-center dark:border-white/15 dark:bg-white/[0.02]">
+      <span className="mb-3 text-ink/35 dark:text-white/35" aria-hidden>
         {icon}
       </span>
       <h3 className="text-base font-bold text-ink dark:text-white">{title}</h3>
-      {desc && <p className="mt-1.5 max-w-md text-sm leading-6 text-ink/55 dark:text-white/55">{desc}</p>}
+      {desc && <p className="mt-1.5 max-w-md text-sm leading-6 text-ink/60 dark:text-white/60">{desc}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -328,9 +330,9 @@ export function EmptyState({
 export function ProgressBar({ value, color = '#7a1b3d', className = '' }: { value: number; color?: string; className?: string }) {
   const pct = Math.max(0, Math.min(100, value));
   return (
-    <span className={`block h-2 overflow-hidden rounded-full bg-primary/10 dark:bg-white/10 ${className}`}>
+    <span className={`block h-1.5 overflow-hidden rounded-full bg-ink/10 dark:bg-white/10 ${className}`}>
       <span
-        className="block h-full rounded-full transition-all duration-500"
+        className="block h-full rounded-full transition-[width] duration-300"
         style={{ width: `${pct}%`, backgroundColor: color }}
       />
     </span>
@@ -356,31 +358,43 @@ export function Modal({
   footer?: ReactNode;
   wide?: boolean;
 }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4" dir="rtl">
-      <button aria-label="إغلاق" className="absolute inset-0 bg-[#141012]/55 backdrop-blur-[2px]" onClick={onClose} />
+      <button aria-label="إغلاق" className="absolute inset-0 bg-ink/50" onClick={onClose} />
       <div
-        className={`animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-pop dark:bg-[#1d1518] sm:rounded-3xl ${
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className={`animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-xl border border-ink/10 bg-white shadow-pop dark:border-white/10 dark:bg-[#1d1518] sm:rounded-xl ${
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'
         }`}
       >
-        <div className="flex items-start justify-between gap-3 border-b border-primary/10 px-6 py-4 dark:border-white/10">
+        <div className="flex items-start justify-between gap-3 border-b border-ink/10 px-5 py-4 dark:border-white/10">
           <div>
-            <h2 className="text-lg font-extrabold text-ink dark:text-white">{title}</h2>
-            {subtitle && <p className="mt-0.5 text-[13px] text-ink/50 dark:text-white/50">{subtitle}</p>}
+            <h2 className="text-base font-bold text-ink dark:text-white">{title}</h2>
+            {subtitle && <p className="mt-0.5 text-[13px] text-ink/60 dark:text-white/60">{subtitle}</p>}
           </div>
           <button
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-ink/60 transition hover:bg-primary/10 hover:text-primary dark:text-white/60"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink/60 transition-colors hover:bg-ink/[0.06] hover:text-ink dark:text-white/60 dark:hover:text-white"
             aria-label="إغلاق النافذة"
           >
             <X size={19} />
           </button>
         </div>
-        <div className="overflow-y-auto px-6 py-5">{children}</div>
+        <div className="overflow-y-auto px-5 py-5">{children}</div>
         {footer && (
-          <div className="flex items-center justify-end gap-2 border-t border-primary/10 px-6 py-4 dark:border-white/10">
+          <div className="flex items-center justify-end gap-2 border-t border-ink/10 px-5 py-4 dark:border-white/10">
             {footer}
           </div>
         )}
@@ -422,17 +436,17 @@ export function ConfirmModal({
         </>
       }
     >
-      <p className="text-sm leading-7 text-ink/70 dark:text-white/70">{message}</p>
+      <p className="text-sm leading-7 text-ink/75 dark:text-white/75">{message}</p>
     </Modal>
   );
 }
 
-/* ---------------- Spinner ---------------- */
+/* ---------------- Loading & data fetching ---------------- */
 
 export function LoadingCenter({ text = 'جارٍ التحميل…' }: { text?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-16 text-ink/50 dark:text-white/50">
-      <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-primary/20 border-t-primary" />
+    <div className="flex flex-col items-center justify-center gap-3 py-16 text-ink/60 dark:text-white/60" role="status" aria-live="polite">
+      <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-primary/15 border-t-primary" />
       <p className="text-sm font-medium">{text}</p>
     </div>
   );
@@ -460,17 +474,8 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
-  // Run on mount, and whenever the caller's deps change.
   useEffect(() => {
-    let alive = true;
-    run()
-      .then(() => {})
-      .catch(() => {});
-    return () => {
-      alive = false;
-      void alive;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    void run().catch(() => {});
   }, [run]);
 
   return { data, loading, error, reload: run, setData };

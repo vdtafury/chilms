@@ -451,7 +451,7 @@ export default function ReaderPage() {
         {/* Paper */}
         <div className="order-1 lg:order-2">
           <div
-            className="reader-paper rounded-3xl shadow-card transition-colors duration-300"
+            className="reader-paper rounded-xl shadow-card transition-colors duration-300"
             style={{ backgroundColor: modeCfg.backdrop }}
           >
             <article

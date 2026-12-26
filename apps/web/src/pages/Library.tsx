@@ -107,23 +107,22 @@ export default function LibraryPage() {
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((book) => (
             <Link key={book.id} to={`/app/library/${book.id}/read`} className="group block">
-              <Card className="flex h-full flex-col overflow-hidden transition duration-300 group-hover:-translate-y-1 group-hover:shadow-pop">
+              <Card className="flex h-full flex-col overflow-hidden transition duration-300 hover:border-primary/40">
                 {/* Cover */}
                 <div
-                  className="relative flex h-44 flex-col justify-between overflow-hidden p-5 text-white"
-                  style={{ background: `linear-gradient(140deg, ${book.coverColor}, ${shade(book.coverColor, -35)})` }}
+                  className="flex h-44 flex-col justify-between p-5 text-white"
+                  style={{ backgroundColor: book.coverColor }}
                 >
-                  <div className="pointer-events-none absolute -left-8 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl" aria-hidden />
-                  <div className="relative flex items-start justify-between">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                  <div className="flex items-start justify-between">
+                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/15">
                       <BookOpen size={19} />
                     </span>
-                    <span className="num rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold backdrop-blur-sm">
+                    <span className="num rounded-full bg-black/25 px-2.5 py-1 text-[11px] font-bold">
                       {num(book.chaptersCount || 0)} فصل
                     </span>
                   </div>
-                  <div className="relative">
-                    <h3 className="text-lg font-extrabold leading-snug">{book.titleAr}</h3>
+                  <div>
+                    <h3 className="text-lg font-bold leading-snug">{book.titleAr}</h3>
                     {book.titleEn && <p className="mt-0.5 truncate text-xs text-white/65" dir="ltr">{book.titleEn}</p>}
                   </div>
                 </div>
@@ -225,13 +224,3 @@ export default function LibraryPage() {
 }
 
 /** Darken/lighten a hex color by amount (-100..100). */
-function shade(hex: string, amount: number) {
-  const m = hex.replace('#', '');
-  if (m.length !== 6) return hex;
-  const numVal = parseInt(m, 16);
-  const clamp = (v: number) => Math.max(0, Math.min(255, v));
-  const r = clamp((numVal >> 16) + amount);
-  const g = clamp(((numVal >> 8) & 0xff) + amount);
-  const b = clamp((numVal & 0xff) + amount);
-  return `#${((r << 16) | (g << 8) | b).toString(16).padStart(6, '0')}`;
-}

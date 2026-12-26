@@ -91,7 +91,7 @@ function SuperAdminHome({ data }: { data: DashboardStats }) {
 
       <Card className="mt-6 overflow-hidden">
         <div className="flex items-center justify-between border-b border-primary/10 px-5 py-4 dark:border-white/10">
-          <h2 className="font-extrabold text-ink dark:text-white">المؤسسات الشريكة</h2>
+          <h2 className="font-bold text-ink dark:text-white">المؤسسات الشريكة</h2>
           <Link to="/app/institutions" className="inline-flex items-center gap-1 text-[13px] font-bold text-primary hover:underline dark:text-accent">
             عرض الكل <ChevronLeft size={15} />
           </Link>
@@ -100,8 +100,8 @@ function SuperAdminHome({ data }: { data: DashboardStats }) {
           {institutions.map((inst) => (
             <Link key={inst.id} to="/app/institutions" className="flex flex-wrap items-center gap-4 px-5 py-4 transition hover:bg-primary/[0.03] dark:hover:bg-white/[0.03]">
               <span
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-lg font-extrabold text-white"
-                style={{ background: `linear-gradient(135deg, ${inst.theme?.primary || '#7a1b3d'}, ${inst.theme?.primaryDark || '#4e0f27'})` }}
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-lg font-extrabold text-white"
+                style={{ backgroundColor: inst.theme?.primary || '#7a1b3d' }}
               >
                 {inst.nameAr?.trim()?.[0] || '؟'}
               </span>
@@ -138,27 +138,23 @@ function InstitutionHome({ data, name }: { data: DashboardStats; name: string })
   return (
     <div className="animate-fade-up">
       {/* Welcome banner */}
-      <div
-        className="relative mb-6 overflow-hidden rounded-3xl p-6 text-white sm:p-8"
-        style={{ background: `linear-gradient(120deg, ${inst?.theme?.primaryDark || '#4e0f27'}, ${inst?.theme?.primary || '#7a1b3d'} 55%, #93335a)` }}
-      >
-        <div className="pointer-events-none absolute -left-16 -top-20 h-64 w-64 rounded-full bg-accent/25 blur-3xl" aria-hidden />
-        <p className="text-[13px] font-semibold text-white/70" dir="ltr">{inst?.slug?.toUpperCase()} · {INSTITUTION_TYPE_LABELS[inst?.type] || ''}</p>
-        <h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">
+      <div className="mb-6 rounded-xl border border-ink/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-white/[0.04]">
+        <p className="text-[13px] font-semibold text-primary dark:text-accent" dir="ltr">{inst?.slug?.toUpperCase()} · {INSTITUTION_TYPE_LABELS[inst?.type] || ''}</p>
+        <h1 className="mt-1.5 text-xl font-bold text-ink sm:text-2xl dark:text-white">
           أهلاً {name.replace(/^(د\.|د |م\.)\s*/, '')}
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-7 text-white/75">
-          {inst?.nameAr} — هذه لوحة مؤسستك: الطلاب والمدرسون والكورسات والواجبات قيد المتابعة في مكان واحد.
+        <p className="mt-1.5 max-w-2xl text-sm leading-7 text-ink/65 dark:text-white/65">
+          {inst?.nameAr} — الطلاب والمدرسون والكورسات والواجبات قيد المتابعة في مكان واحد.
         </p>
-        <div className="mt-5 flex flex-wrap gap-2">
-          <Link to="/app/users"><Button variant="accent"><Users size={16} /> إدارة المستخدمين</Button></Link>
-          <Link to="/app/structure"><Button variant="outline" className="!border-white/40 !bg-white/10 !text-white hover:!bg-white/20"><Sparkles size={16} /> الهيكل الأكاديمي</Button></Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/app/users"><Button><Users size={16} /> إدارة المستخدمين</Button></Link>
+          <Link to="/app/structure"><Button variant="outline"><GraduationCap size={16} /> الهيكل الأكاديمي</Button></Link>
         </div>
       </div>
 
       {isNew && (
         <Card className="mb-6 border-accent/40 bg-amber-50 p-5 dark:bg-amber-500/10">
-          <h2 className="flex items-center gap-2 font-extrabold text-amber-800 dark:text-amber-200">
+          <h2 className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-200">
             <Sparkles size={18} /> خطوات إعداد مؤسستك
           </h2>
           <ol className="mt-3 list-decimal space-y-1.5 pe-5 text-sm leading-6 text-amber-900/80 dark:text-amber-100/80">
@@ -336,13 +332,13 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
       </div>
 
       {lastRead && (
-        <Card className="mt-6 flex flex-wrap items-center gap-4 border-accent/30 bg-gradient-to-l from-amber-50 to-white p-5 dark:from-amber-500/10 dark:to-transparent">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-white">
-            <BookOpen size={22} />
+        <Card className="mt-6 flex flex-wrap items-center gap-4 p-5">
+          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-accent/15 dark:text-accent">
+            <BookOpen size={20} />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-accent">تابع القراءة</p>
-            <p className="truncate font-extrabold text-ink dark:text-white">{lastRead.bookTitle}</p>
+            <p className="text-xs font-bold text-primary dark:text-accent">تابع القراءة</p>
+            <p className="truncate font-bold text-ink dark:text-white">{lastRead.bookTitle}</p>
             <p className="truncate text-[13px] text-ink/55 dark:text-white/55">{lastRead.chapterTitle}</p>
           </div>
           <Link to={`/app/library/${lastRead.bookId}/read?chapter=${lastRead.chapterId}`}>
