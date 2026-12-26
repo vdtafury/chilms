@@ -6,7 +6,6 @@ import AssignmentsPage from './pages/Assignments';
 import CoursesPage from './pages/Courses';
 import DashboardPage from './pages/Dashboard';
 import GradesPage from './pages/Grades';
-import HomePage from './pages/Home';
 import InstitutionsPage from './pages/Institutions';
 import LibraryPage from './pages/Library';
 import LoginPage from './pages/Login';
@@ -35,7 +34,7 @@ function RequireRole({ roles, children }: { roles: Role[]; children: React.React
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<LoginPage />} />
 
       <Route
@@ -111,7 +110,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="dashboard" replace />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );
 }
