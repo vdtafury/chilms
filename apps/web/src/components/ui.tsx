@@ -112,13 +112,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 type BtnVariant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 
 const BTN_STYLES: Record<BtnVariant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-dark',
-  // Amber carries dark ink text: white on #f48e06 fails contrast.
-  accent: 'bg-accent text-ink hover:brightness-95',
+  primary:
+    'bg-gradient-to-b from-primary to-primary-dark text-white shadow-[0_8px_20px_-6px_rgb(122_27_61_/_0.5),inset_0_1px_0_rgb(255_255_255_/_0.3)] hover:brightness-110 active:scale-[0.98]',
+  accent:
+    'bg-gradient-to-b from-accent to-[#e07d00] text-ink shadow-[0_8px_20px_-6px_rgb(244_142_6_/_0.45),inset_0_1px_0_rgb(255_255_255_/_0.45)] hover:brightness-105 active:scale-[0.98]',
   outline:
-    'border border-ink/20 bg-white text-ink hover:border-primary hover:text-primary dark:border-white/25 dark:bg-transparent dark:text-white dark:hover:border-accent dark:hover:text-accent',
-  ghost: 'text-ink/70 hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:text-accent',
-  danger: 'bg-red-700 text-white hover:bg-red-800',
+    'border border-white/70 bg-white/60 text-ink backdrop-blur-md shadow-[inset_0_1px_0_rgb(255_255_255_/_0.8)] hover:border-primary/40 hover:bg-white/85 hover:text-primary dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:hover:border-accent/50 dark:hover:bg-white/[0.12]',
+  ghost:
+    'text-ink/75 hover:bg-white/60 hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent',
+  danger:
+    'bg-gradient-to-b from-red-600 to-red-700 text-white shadow-[0_8px_20px_-6px_rgb(220_38_38_/_0.45),inset_0_1px_0_rgb(255_255_255_/_0.25)] hover:brightness-110 active:scale-[0.98]',
 };
 
 export function Button({
@@ -128,7 +131,7 @@ export function Button({
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant }) {
   return (
     <button
-      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-bold transition-colors disabled:pointer-events-none disabled:opacity-50 ${BTN_STYLES[variant]} ${className}`}
+      className={`inline-flex min-h-[42px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all duration-200 disabled:pointer-events-none disabled:opacity-50 ${BTN_STYLES[variant]} ${className}`}
       {...props}
     />
   );
@@ -155,7 +158,7 @@ export function Field({
 }
 
 const INPUT_CLS =
-  'min-h-[44px] w-full rounded-lg border border-ink/15 bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 outline-none transition-colors focus:border-primary focus:ring-1 focus:ring-primary dark:border-white/20 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-white/40';
+  'glass-input min-h-[44px] w-full rounded-xl px-3.5 py-2.5 text-sm text-ink placeholder:text-ink/40 outline-none transition-all focus:border-primary focus:ring-2 focus:ring-primary/20 dark:text-white dark:placeholder:text-white/40';
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${INPUT_CLS} ${props.className || ''}`} />;
@@ -241,17 +244,14 @@ export function Avatar({
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <div
-      className={`rounded-xl border border-ink/10 bg-white dark:border-white/10 dark:bg-white/[0.04] ${className}`}
-    >
+    <div className={`glass-card rounded-2xl ${className}`}>
       {children}
     </div>
   );
 }
 
 /**
- * A single metric: label, value, optional hint. The icon is a quiet
- * glyph, not a colored tile — color (when passed) tints the glyph only.
+ * A single metric: label, value, optional hint with a frosted tinted icon badge.
  */
 export function StatCard({
   icon,
@@ -267,13 +267,21 @@ export function StatCard({
   color?: string;
 }) {
   return (
-    <Card className="p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className="mt-0.5 shrink-0" style={{ color }} aria-hidden>
+    <Card className="p-4 hover:-translate-y-0.5 sm:p-5">
+      <div className="flex items-start gap-3.5">
+        <span
+          className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl backdrop-blur-md"
+          style={{
+            backgroundColor: `${color}18`,
+            color,
+            boxShadow: `inset 0 1px 0 ${color}25`,
+          }}
+          aria-hidden
+        >
           {icon}
         </span>
         <div className="min-w-0">
-          <p className="text-[13px] font-semibold text-ink/60 dark:text-white/60">{label}</p>
+          <p className="text-[13px] font-semibold text-ink/65 dark:text-white/65">{label}</p>
           <p className="num mt-0.5 text-[24px] font-bold leading-8 text-ink dark:text-white">{value}</p>
           {hint && <p className="mt-0.5 text-xs leading-5 text-ink/55 dark:text-white/55">{hint}</p>}
         </div>
@@ -368,12 +376,16 @@ export function Modal({
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center p-0 sm:items-center sm:p-4" dir="rtl">
-      <button aria-label="إغلاق" className="absolute inset-0 bg-ink/50" onClick={onClose} />
+      <button
+        aria-label="إغلاق"
+        className="absolute inset-0 bg-ink/40 backdrop-blur-md transition-opacity"
+        onClick={onClose}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-xl border border-ink/10 bg-white shadow-pop dark:border-white/10 dark:bg-[#1d1518] sm:rounded-xl ${
+        className={`glass-modal animate-pop relative flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl ${
           wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'
         }`}
       >
