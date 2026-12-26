@@ -1,0 +1,19 @@
+# Production target database (PostgreSQL).
+# The MVP runs on SQLite via Drizzle ORM; the schema is provider-portable and
+# this compose file is the path for deploys that need PostgreSQL.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: chilms-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: chilms
+      POSTGRES_PASSWORD: chilms
+      POSTGRES_DB: chilms
+    ports:
+      - "5432:5432"
+    volumes:
+      - chilms_pgdata:/var/lib/postgresql/data
+
+volumes:
+  chilms_pgdata:
