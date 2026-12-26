@@ -25,12 +25,12 @@ const courseSchema = z.object({
   studentIds: z.array(z.number()).optional(),
 });
 
-function decorate(course: typeof courses.$inferSelect, tid: number) {
-  const teacher = course.teacherId ? db.select().from(users).where(eq(users.id, course.teacherId)).get() : null;
-  const ta = course.taId ? db.select().from(users).where(eq(users.id, course.taId)).get() : null;
-  const unit = course.unitId ? db.select().from(academicUnits).where(eq(academicUnits.id, course.unitId)).get() : null;
-  const enrolled = db.select().from(enrollments).where(eq(enrollments.courseId, course.id)).all().length;
-  const assignmentsCount = db.select().from(assignments).where(eq(assignments.courseId, course.id)).all().length;
+async function decorate(course: typeof courses.$inferSelect, tid: number) {
+  const teacher = course.teacherId ? (await db.select().from(users).where(eq(users.id, course.teacherId)).limit(1))[0] : null;
+  const ta = course.taId ? (await db.select().from(users).where(eq(users.id, course.taId)).limit(1))[0] : null;
+  const unit = course.unitId ? (await db.select().from(academicUnits).where(eq(academicUnits.id, course.unitId)).limit(1))[0] : null;
+  const enrolled = (await db.select().from(enrollments).where(eq(enrollments.courseId, course.id))).length;
+  const assignmentsCount = (await db.select().from(assignments).where(eq(assignments.courseId, course.id))).length;
   void tid;
   return {
     ...course,
@@ -42,76 +42,74 @@ function decorate(course: typeof courses.$inferSelect, tid: number) {
   };
 }
 
-function visibleCourseIds(req: import('express').Request, tid: number): number[] | null {
+async function visibleCourseIds(req: import('express').Request, tid: number): Promise<number[] | null> {
   const role = req.user!.role;
   if (role === 'STUDENT') {
-    return db
+    return (await db
       .select()
       .from(enrollments)
-      .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, req.user!.id)))
-      .all()
-      .map((e) => e.courseId);
+      .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, req.user!.id)))).map((e) => e.courseId);
   }
   if (role === 'TEACHER' || role === 'TEACHING_ASSISTANT') {
-    const mine = db.select().from(courses).where(eq(courses.institutionId, tid)).all();
+    const mine = await db.select().from(courses).where(eq(courses.institutionId, tid));
     return mine.filter((c) => c.teacherId === req.user!.id || c.taId === req.user!.id).map((c) => c.id);
   }
   return null; // staff/admin: all
 }
 
-coursesRouter.get('/', (req, res) => {
+coursesRouter.get('/', async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
-  let rows = db.select().from(courses).where(eq(courses.institutionId, tid)).orderBy(desc(courses.createdAt)).all();
-  const visible = visibleCourseIds(req, tid);
+  let rows = await db.select().from(courses).where(eq(courses.institutionId, tid)).orderBy(desc(courses.createdAt));
+  const visible = await visibleCourseIds(req, tid);
   if (visible) rows = rows.filter((c) => visible.includes(c.id));
   const q = (typeof req.query.search === 'string' ? req.query.search : '').trim().toLowerCase();
   if (q) rows = rows.filter((c) => c.titleAr.toLowerCase().includes(q) || c.code.toLowerCase().includes(q));
-  res.json(rows.map((c) => decorate(c, tid)));
+  res.json(await Promise.all(rows.map((c) => decorate(c, tid))));
 });
 
-coursesRouter.get('/:id', (req, res) => {
+coursesRouter.get('/:id', async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const id = Number(req.params.id);
-  const course = db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).get();
+  const course = (await db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).limit(1))[0];
   if (!course) return res.status(404).json({ error: 'الكورس غير موجود' });
-  const visible = visibleCourseIds(req, tid);
+  const visible = await visibleCourseIds(req, tid);
   if (visible && !visible.includes(id)) return res.status(403).json({ error: 'ليس لديك صلاحية الوصول لهذا الكورس' });
-  const rosterRows = db.select().from(enrollments).where(eq(enrollments.courseId, id)).all();
-  const students = rosterRows
-    .map((e) => db.select().from(users).where(eq(users.id, e.studentId)).get())
+  const rosterRows = await db.select().from(enrollments).where(eq(enrollments.courseId, id));
+  const students = (
+    await Promise.all(rosterRows.map(async (e) => (await db.select().from(users).where(eq(users.id, e.studentId)).limit(1))[0]))
+  )
     .filter(Boolean)
     .map((s) => publicUser(s!));
-  res.json({ ...decorate(course, tid), students });
+  res.json({ ...await decorate(course, tid), students });
 });
 
-coursesRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER'), (req, res) => {
+coursesRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const parsed = courseSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   const { studentIds, ...data } = parsed.data;
   const teacherId = req.user!.role === 'TEACHER' ? req.user!.id : (data.teacherId ?? null);
-  const row = db
+  const row = (await db
     .insert(courses)
     .values({ ...data, teacherId, taId: data.taId ?? null, unitId: data.unitId ?? null, institutionId: tid })
-    .returning()
-    .get();
+    .returning())[0];
   if (studentIds?.length) {
     for (const sid of studentIds) {
-      const student = db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).get();
-      if (student) db.insert(enrollments).values({ institutionId: tid, courseId: row.id, studentId: sid }).run();
+      const student = (await db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).limit(1))[0];
+      if (student) await db.insert(enrollments).values({ institutionId: tid, courseId: row.id, studentId: sid });
     }
   }
-  res.status(201).json(decorate(row, tid));
+  res.status(201).json(await decorate(row, tid));
 });
 
-coursesRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), (req, res) => {
+coursesRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const id = Number(req.params.id);
-  const course = db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).get();
+  const course = (await db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).limit(1))[0];
   if (!course) return res.status(404).json({ error: 'الكورس غير موجود' });
   if (req.user!.role === 'TEACHER' && course.teacherId !== req.user!.id) return res.status(403).json({ error: 'ليس كورسك' });
   if (req.user!.role === 'TEACHING_ASSISTANT' && course.taId !== req.user!.id) return res.status(403).json({ error: 'ليس كورسك' });
@@ -119,8 +117,8 @@ coursesRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_AD
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   const { studentIds: _ignore, ...data } = parsed.data;
   void _ignore;
-  const updated = db.update(courses).set({ ...data, updatedAt: Date.now() }).where(eq(courses.id, id)).returning().get();
-  res.json(decorate(updated, tid));
+  const updated = (await db.update(courses).set({ ...data, updatedAt: Date.now() }).where(eq(courses.id, id)).returning())[0];
+  res.json(await decorate(updated, tid));
 });
 
 const enrollSchema = z.object({ studentIds: z.array(z.number()).min(1) });
@@ -128,43 +126,42 @@ const enrollSchema = z.object({ studentIds: z.array(z.number()).min(1) });
 coursesRouter.post(
   '/:id/enroll',
   requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'),
-  (req, res) => {
+  async (req, res) => {
     const tid = requireTenant(req, res);
     if (!tid) return;
     const id = Number(req.params.id);
-    const course = db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).get();
+    const course = (await db.select().from(courses).where(and(eq(courses.id, id), eq(courses.institutionId, tid))).limit(1))[0];
     if (!course) return res.status(404).json({ error: 'الكورس غير موجود' });
     const parsed = enrollSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'اختر طالباً واحداً على الأقل' });
     let added = 0;
     for (const sid of parsed.data.studentIds) {
-      const student = db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).get();
+      const student = (await db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).limit(1))[0];
       if (!student) continue;
-      const exists = db.select().from(enrollments).where(and(eq(enrollments.courseId, id), eq(enrollments.studentId, sid))).get();
+      const exists = (await db.select().from(enrollments).where(and(eq(enrollments.courseId, id), eq(enrollments.studentId, sid))).limit(1))[0];
       if (!exists) {
-        db.insert(enrollments).values({ institutionId: tid, courseId: id, studentId: sid }).run();
+        await db.insert(enrollments).values({ institutionId: tid, courseId: id, studentId: sid });
         added++;
       }
     }
-    res.json({ ok: true, added, course: decorate(course, tid) });
+    res.json({ ok: true, added, course: await decorate(course, tid) });
   },
 );
 
 coursesRouter.delete(
   '/:id/enroll/:studentId',
   requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'),
-  (req, res) => {
+  async (req, res) => {
     const tid = requireTenant(req, res);
     if (!tid) return;
-    db.delete(enrollments)
+    await db.delete(enrollments)
       .where(
         and(
           eq(enrollments.courseId, Number(req.params.id)),
           eq(enrollments.studentId, Number(req.params.studentId)),
           eq(enrollments.institutionId, tid!),
         ),
-      )
-      .run();
+      );
     res.json({ ok: true });
   },
 );

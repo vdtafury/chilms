@@ -14,28 +14,26 @@ const loginSchema = z.object({
   institutionSlug: z.string().optional(),
 });
 
-authRouter.post('/login', (req, res) => {
+authRouter.post('/login', async (req, res) => {
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   const { email, password, institutionSlug } = parsed.data;
 
   let user: typeof users.$inferSelect | undefined;
   if (institutionSlug) {
-    const inst = db.select().from(institutions).where(eq(institutions.slug, institutionSlug)).get();
+    const inst = (await db.select().from(institutions).where(eq(institutions.slug, institutionSlug)).limit(1))[0];
     if (!inst) return res.status(404).json({ error: 'المؤسسة غير موجودة' });
     if (inst.status === 'suspended') return res.status(403).json({ error: 'هذه المؤسسة موقوفة حالياً، تواصل مع إدارة المنصة' });
-    user = db
+    user = (await db
       .select()
       .from(users)
-      .where(and(eq(users.email, email.toLowerCase()), eq(users.institutionId, inst.id)))
-      .get();
+      .where(and(eq(users.email, email.toLowerCase()), eq(users.institutionId, inst.id))).limit(1))[0];
   } else {
     // platform-level accounts (super admin)
-    user = db
+    user = (await db
       .select()
       .from(users)
-      .where(and(eq(users.email, email.toLowerCase()), eq(users.role, 'PLATFORM_SUPER_ADMIN')))
-      .get();
+      .where(and(eq(users.email, email.toLowerCase()), eq(users.role, 'PLATFORM_SUPER_ADMIN'))).limit(1))[0];
   }
 
   if (!user || !verifyPassword(password, user.passwordHash)) {
@@ -47,8 +45,8 @@ authRouter.post('/login', (req, res) => {
   return res.json({ token: signToken(authUser), user: publicUser(user), institution: getInstitution(user.institutionId) });
 });
 
-authRouter.get('/me', authMw, (req, res) => {
-  const user = db.select().from(users).where(eq(users.id, req.user!.id)).get();
+authRouter.get('/me', authMw, async (req, res) => {
+  const user = (await db.select().from(users).where(eq(users.id, req.user!.id)).limit(1))[0];
   if (!user) return res.status(404).json({ error: 'المستخدم غير موجود' });
   res.json({ user: publicUser(user), institution: getInstitution(user.institutionId) });
 });

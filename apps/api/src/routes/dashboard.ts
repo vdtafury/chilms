@@ -25,26 +25,21 @@ function avg(values: number[]) {
   return Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10;
 }
 
-function studentSummary(studentId: number, tid: number) {
-  const student = db.select().from(users).where(eq(users.id, studentId)).get();
+async function studentSummary(studentId: number, tid: number) {
+  const student = (await db.select().from(users).where(eq(users.id, studentId)).limit(1))[0];
   if (!student) return null;
-  const courseIds = db
+  const courseIds = (await db
     .select()
     .from(enrollments)
-    .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, studentId)))
-    .all()
-    .map((e) => e.courseId);
-  const myAssignments = db
+    .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, studentId)))).map((e) => e.courseId);
+  const myAssignments = (await db
     .select()
     .from(assignments)
-    .where(eq(assignments.institutionId, tid))
-    .all()
-    .filter((a) => courseIds.includes(a.courseId));
-  const mySubs = db
+    .where(eq(assignments.institutionId, tid))).filter((a) => courseIds.includes(a.courseId));
+  const mySubs = await db
     .select()
     .from(submissions)
-    .where(and(eq(submissions.institutionId, tid), eq(submissions.studentId, studentId)))
-    .all();
+    .where(and(eq(submissions.institutionId, tid), eq(submissions.studentId, studentId)));
   const graded = mySubs.filter((s) => s.status === 'graded' && s.score != null);
   const percentages = graded.map((s) => {
     const a = myAssignments.find((x) => x.id === s.assignmentId);
@@ -63,33 +58,31 @@ function studentSummary(studentId: number, tid: number) {
   };
 }
 
-function courseRows(tid: number, ids: number[] | null) {
-  return db
+async function courseRows(tid: number, ids: number[] | null) {
+  const courseList = (await db
     .select()
     .from(courses)
-    .where(eq(courses.institutionId, tid))
-    .all()
-    .filter((c) => !ids || ids.includes(c.id))
-    .map((c) => {
-      const teacher = c.teacherId ? db.select().from(users).where(eq(users.id, c.teacherId)).get() : null;
-      const unit = c.unitId ? db.select().from(academicUnits).where(eq(academicUnits.id, c.unitId)).get() : null;
+    .where(eq(courses.institutionId, tid))).filter((c) => !ids || ids.includes(c.id));
+  return Promise.all(courseList.map(async (c) => {
+      const teacher = c.teacherId ? (await db.select().from(users).where(eq(users.id, c.teacherId)).limit(1))[0] : null;
+      const unit = c.unitId ? (await db.select().from(academicUnits).where(eq(academicUnits.id, c.unitId)).limit(1))[0] : null;
       return {
         ...c,
         teacherName: teacher?.fullName || '',
         unitName: unit?.nameAr || '',
-        enrolledCount: db.select().from(enrollments).where(eq(enrollments.courseId, c.id)).all().length,
+        enrolledCount: (await db.select().from(enrollments).where(eq(enrollments.courseId, c.id))).length,
       };
-    });
+    }));
 }
 
-dashboardRouter.get('/stats', (req, res) => {
+dashboardRouter.get('/stats', async (req, res) => {
   const role = req.user!.role;
 
   // ---- Platform Super Admin (no tenant selected) -------------------------
   if (role === 'PLATFORM_SUPER_ADMIN' && !req.tenantId) {
-    const insts = db.select().from(institutions).all();
-    const allUsers = db.select().from(users).all();
-    const allCourses = db.select().from(courses).all();
+    const insts = await db.select().from(institutions);
+    const allUsers = await db.select().from(users);
+    const allCourses = await db.select().from(courses);
     res.json({
       scope: 'platform',
       institutionsTotal: insts.length,
@@ -116,25 +109,21 @@ dashboardRouter.get('/stats', (req, res) => {
   }
 
   const tid = req.tenantId!;
-  const inst = db.select().from(institutions).where(eq(institutions.id, tid)).get();
-  const tenantUsers = db.select().from(users).where(eq(users.institutionId, tid)).all();
-  const visible = visibleCourseIds(req, tid);
-  const myCourses = courseRows(tid, visible);
+  const inst = (await db.select().from(institutions).where(eq(institutions.id, tid)).limit(1))[0];
+  const tenantUsers = await db.select().from(users).where(eq(users.institutionId, tid));
+  const visible = await visibleCourseIds(req, tid);
+  const myCourses = await courseRows(tid, visible);
   const courseIdSet = new Set(myCourses.map((c) => c.id));
 
-  const myAssignments = db
+  const myAssignments = (await db
     .select()
     .from(assignments)
     .where(eq(assignments.institutionId, tid))
-    .orderBy(asc(assignments.dueAt))
-    .all()
-    .filter((a) => courseIdSet.has(a.courseId));
-  const mySubs = db
+    .orderBy(asc(assignments.dueAt))).filter((a) => courseIdSet.has(a.courseId));
+  const mySubs = (await db
     .select()
     .from(submissions)
-    .where(eq(submissions.institutionId, tid))
-    .all()
-    .filter((s) => courseIdSet.has(myAssignments.find((a) => a.id === s.assignmentId)?.courseId ?? -1));
+    .where(eq(submissions.institutionId, tid))).filter((s) => courseIdSet.has(myAssignments.find((a) => a.id === s.assignmentId)?.courseId ?? -1));
 
   const now = Date.now();
   const base: Record<string, unknown> = {
@@ -150,7 +139,7 @@ dashboardRouter.get('/stats', (req, res) => {
     studentsTotal: tenantUsers.filter((u) => u.role === 'STUDENT').length,
     teachersTotal: tenantUsers.filter((u) => u.role === 'TEACHER' || u.role === 'TEACHING_ASSISTANT').length,
     coursesTotal: myCourses.length,
-    booksTotal: db.select().from(books).where(eq(books.institutionId, tid)).all().length,
+    booksTotal: (await db.select().from(books).where(eq(books.institutionId, tid))).length,
     pendingGrading: mySubs.filter((s) => s.status === 'submitted').length,
     gradedCount: mySubs.filter((s) => s.status === 'graded').length,
     submissionsTotal: mySubs.length,
@@ -162,14 +151,14 @@ dashboardRouter.get('/stats', (req, res) => {
         courseTitle: myCourses.find((c) => c.id === a.courseId)?.titleAr || '',
         submissionsCount: mySubs.filter((s) => s.assignmentId === a.id).length,
       })),
-    recentSubmissions: mySubs
+    recentSubmissions: await Promise.all(mySubs
       .sort((a, b) => b.submittedAt - a.submittedAt)
       .slice(0, 6)
-      .map((s) => {
+      .map(async (s) => {
         const a = myAssignments.find((x) => x.id === s.assignmentId);
-        const student = db.select().from(users).where(eq(users.id, s.studentId)).get();
+        const student = (await db.select().from(users).where(eq(users.id, s.studentId)).limit(1))[0];
         return { ...s, assignmentTitle: a?.titleAr || '', studentName: student?.fullName || '' };
-      }),
+      })),
     enrollmentsPerCourse: myCourses.map((c) => ({
       courseId: c.id,
       titleAr: c.titleAr,
@@ -181,7 +170,7 @@ dashboardRouter.get('/stats', (req, res) => {
   };
 
   if (role === 'STUDENT') {
-    const summary = studentSummary(req.user!.id, tid);
+    const summary = await studentSummary(req.user!.id, tid);
     // IMPORTANT: only this student's own submissions (mySubs above is course-wide for staff views).
     const ownSubs = mySubs.filter((s) => s.studentId === req.user!.id);
     const pendingAssignments = myAssignments
@@ -199,9 +188,9 @@ dashboardRouter.get('/stats', (req, res) => {
   }
 
   if (role === 'PARENT') {
-    const links = db.select().from(parentStudents).where(eq(parentStudents.parentId, req.user!.id)).all();
+    const links = await db.select().from(parentStudents).where(eq(parentStudents.parentId, req.user!.id));
     Object.assign(base, {
-      children: links.map((l) => studentSummary(l.studentId, tid)).filter(Boolean),
+      children: (await Promise.all(links.map((l) => studentSummary(l.studentId, tid)))).filter(Boolean),
     });
   }
 
@@ -209,46 +198,40 @@ dashboardRouter.get('/stats', (req, res) => {
 });
 
 /** Student overview — used by Parent/Student/Grades views. */
-dashboardRouter.get('/students/:id/overview', (req, res) => {
+dashboardRouter.get('/students/:id/overview', async (req, res) => {
   const role = req.user!.role;
   const tid = req.tenantId;
   if (!tid) return res.status(400).json({ error: 'اختر مؤسسة أولاً' });
   const studentId = Number(req.params.id);
   if (role === 'STUDENT' && studentId !== req.user!.id) return res.status(403).json({ error: 'غير مصرح' });
   if (role === 'PARENT') {
-    const link = db
+    const link = (await db
       .select()
       .from(parentStudents)
-      .where(and(eq(parentStudents.parentId, req.user!.id), eq(parentStudents.studentId, studentId)))
-      .get();
+      .where(and(eq(parentStudents.parentId, req.user!.id), eq(parentStudents.studentId, studentId))).limit(1))[0];
     if (!link) return res.status(403).json({ error: 'هذا الطالب غير مرتبط بحسابك' });
   }
-  const student = db.select().from(users).where(and(eq(users.id, studentId), eq(users.institutionId, tid))).get();
+  const student = (await db.select().from(users).where(and(eq(users.id, studentId), eq(users.institutionId, tid))).limit(1))[0];
   if (!student) return res.status(404).json({ error: 'الطالب غير موجود' });
 
-  const courseIds = db
+  const courseIds = (await db
     .select()
     .from(enrollments)
-    .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, studentId)))
-    .all()
-    .map((e) => e.courseId);
-  const studentCourses = courseRows(tid, courseIds);
-  const studentAssignments = db
+    .where(and(eq(enrollments.institutionId, tid), eq(enrollments.studentId, studentId)))).map((e) => e.courseId);
+  const studentCourses = await courseRows(tid, courseIds);
+  const studentAssignments = (await db
     .select()
     .from(assignments)
     .where(eq(assignments.institutionId, tid))
-    .orderBy(asc(assignments.dueAt))
-    .all()
-    .filter((a) => courseIds.includes(a.courseId));
-  const studentSubs = db
+    .orderBy(asc(assignments.dueAt))).filter((a) => courseIds.includes(a.courseId));
+  const studentSubs = await db
     .select()
     .from(submissions)
-    .where(and(eq(submissions.institutionId, tid), eq(submissions.studentId, studentId)))
-    .all();
+    .where(and(eq(submissions.institutionId, tid), eq(submissions.studentId, studentId)));
 
   res.json({
     student: publicUser(student),
-    summary: studentSummary(studentId, tid),
+    summary: await studentSummary(studentId, tid),
     courses: studentCourses,
     assignments: studentAssignments.map((a) => {
       const sub = studentSubs.find((s) => s.assignmentId === a.id) || null;

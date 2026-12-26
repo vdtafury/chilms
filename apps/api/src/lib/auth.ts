@@ -57,13 +57,13 @@ export const toAuthUser = (u: UserRow): AuthUser => ({
   status: u.status,
 });
 
-export function authMw(req: Request, res: Response, next: NextFunction) {
+export async function authMw(req: Request, res: Response, next: NextFunction) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return res.status(401).json({ error: 'غير مصرح — سجل الدخول أولاً' });
   try {
     const payload = jwt.verify(token, JWT_SECRET) as unknown as { sub: number };
-    const row = db.select().from(users).where(eq(users.id, payload.sub)).get();
+    const row = (await db.select().from(users).where(eq(users.id, payload.sub)).limit(1))[0];
     if (!row || row.status !== 'active') return res.status(401).json({ error: 'انتهت الجلسة أو تم إيقاف الحساب' });
     req.user = toAuthUser(row);
 
@@ -101,9 +101,9 @@ export function requireTenant(req: Request, res: Response): number | null {
   return req.tenantId;
 }
 
-export function getInstitution(id: number | null | undefined) {
+export async function getInstitution(id: number | null | undefined) {
   if (!id) return null;
-  return db.select().from(institutions).where(eq(institutions.id, id)).get() || null;
+  return (await db.select().from(institutions).where(eq(institutions.id, id)).limit(1))[0] || null;
 }
 
 export const isSuperAdmin = (req: Request) => req.user?.role === 'PLATFORM_SUPER_ADMIN';

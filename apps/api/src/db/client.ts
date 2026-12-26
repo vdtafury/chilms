@@ -1,130 +1,64 @@
-/**
- * Database client.
- *
- * Uses Node 22's built-in `node:sqlite` (zero native dependencies — no
- * better-sqlite3 build step), driven through Drizzle ORM's synchronous
- * SQLite session so all route code stays synchronous.
- *
- * Production path: swap this file for `drizzle-orm/pg` + PostgreSQL
- * (see docker-compose.yml); the schema and tenant-scoping stay the same.
- */
-import { SQLiteBunSession } from 'drizzle-orm/bun-sqlite/session';
-import { createTableRelationsHelpers, extractTablesRelationalConfig } from 'drizzle-orm/relations';
-import { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core/db';
-import { SQLiteSyncDialect } from 'drizzle-orm/sqlite-core/dialect';
-import * as schema from './schema.js';
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { DatabaseSync, type StatementSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
+import postgres from 'postgres';
+import * as schema from './schema.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url)); // .../apps/api/src/db (or dist/db)
+/**
+ * PostgreSQL connection (Supabase in production — any DATABASE_URL works:
+ * Supabase pooler URI, docker-compose local Postgres, Neon, ...).
+ * Migrations from ./drizzle run automatically on boot (tracked in
+ * _chilms_migrations), so a fresh deploy works with no manual step.
+ */
 
-export const dbPath = process.env.DB_PATH
-  ? path.resolve(process.env.DB_PATH)
-  : path.resolve(here, '../../data/chilms.db');
-
-mkdirSync(path.dirname(dbPath), { recursive: true });
-
-export const sqlite = new DatabaseSync(dbPath);
-sqlite.exec('PRAGMA journal_mode = WAL');
-sqlite.exec('PRAGMA foreign_keys = ON');
-
-/* --- Adapt node:sqlite to the small client surface Drizzle's sync session needs --- */
-
-type SqlValue = string | number | bigint | Uint8Array | null;
-
-class NodeStatement {
-  private readonly stmt: StatementSync;
-  private readonly stmtArrays: StatementSync;
-
-  constructor(db: DatabaseSync, sql: string) {
-    this.stmt = db.prepare(sql);
-    this.stmtArrays = db.prepare(sql);
-    this.stmtArrays.setReturnArrays(true);
-  }
-
-  run(...params: unknown[]) {
-    const r = this.stmt.run(...(params as SqlValue[]));
-    return { changes: Number(r.changes), lastInsertRowid: Number(r.lastInsertRowid) };
-  }
-
-  all(...params: unknown[]) {
-    return this.stmt.all(...(params as SqlValue[]));
-  }
-
-  get(...params: unknown[]) {
-    return this.stmt.get(...(params as SqlValue[]));
-  }
-
-  /** Drizzle's sync session indexes into values(): must return a real array of row-arrays. */
-  values(...params: unknown[]) {
-    return this.stmtArrays.all(...(params as SqlValue[]));
-  }
+const url = process.env.DATABASE_URL;
+if (!url) {
+  throw new Error(
+    'DATABASE_URL is not set. Provide a PostgreSQL connection string ' +
+      '(Supabase: Project Settings → Database → Connection pooling URI). ' +
+      'For local dev: docker compose up -d and use ' +
+      'postgresql://chilms:chilms@localhost:5432/chilms. See README → Deployment.',
+  );
 }
 
-const client = {
-  exec(sql: string) {
-    sqlite.exec(sql);
-  },
-  prepare(sql: string) {
-    return new NodeStatement(sqlite, sql);
-  },
-  transaction(fn: (...args: never[]) => unknown) {
-    const runner = () => {
-      sqlite.exec('BEGIN');
-      try {
-        const result = fn();
-        sqlite.exec('COMMIT');
-        return result;
-      } catch (err) {
-        try {
-          sqlite.exec('ROLLBACK');
-        } catch {
-          /* ignore */
-        }
-        throw err;
-      }
-    };
-    return Object.assign(runner, { deferred: runner, immediate: runner, exclusive: runner });
-  },
-};
+const isLocal = /@(localhost|127\.0\.0\.1)[:/]/.test(url);
 
-const dialect = new SQLiteSyncDialect();
-const tablesConfig = extractTablesRelationalConfig(schema, createTableRelationsHelpers);
-const relSchema = {
-  fullSchema: schema,
-  schema: tablesConfig.tables,
-  tableNamesMap: tablesConfig.tableNamesMap,
-};
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const session = new SQLiteBunSession(client as any, dialect, relSchema as never, {});
+export const client = postgres(url, {
+  ssl: isLocal ? false : 'require',
+  // Transaction-mode poolers (Supabase :6543) cannot keep named prepared
+  // statements between transactions; unnamed statements avoid the issue.
+  prepare: false,
+  max: 10,
+});
 
-export const db = new BaseSQLiteDatabase('sync', dialect, session, relSchema);
-(db as unknown as { $client: unknown }).$client = client;
+export const db = drizzle(client, { schema });
 
-/**
- * Apply generated SQL migrations (drizzle/*.sql) exactly once, tracked in
- * `_chilms_migrations`. Runs automatically on boot and before seeding.
- */
-export function runMigrations() {
-  const dir = path.resolve(here, '../../drizzle');
-  if (!existsSync(dir)) return; // run `npm run db:generate` first
-  sqlite.exec(
-    `CREATE TABLE IF NOT EXISTS "_chilms_migrations" ("name" TEXT PRIMARY KEY NOT NULL, "applied_at" INTEGER NOT NULL)`,
+const here = path.dirname(fileURLToPath(import.meta.url)); // .../src/db (or dist/db)
+const migrationsDir = [
+  path.resolve(here, '../../drizzle'), // tsx: apps/api/src/db → apps/api/drizzle
+  path.resolve(here, '../drizzle'),
+  path.resolve(process.cwd(), 'drizzle'),
+  path.resolve(process.cwd(), 'apps/api/drizzle'),
+].find((p) => existsSync(p));
+
+/** Apply any pending SQL migrations from ./drizzle, oldest first. */
+export async function runMigrations(): Promise<void> {
+  if (!migrationsDir) throw new Error('Migrations directory (drizzle/) not found');
+  await client`CREATE TABLE IF NOT EXISTS _chilms_migrations (name text PRIMARY KEY, applied_at bigint NOT NULL)`;
+  const done = new Set(
+    (await client<{ name: string }[]>`SELECT name FROM _chilms_migrations`).map((r) => r.name),
   );
-  const applied = new Set(
-    (sqlite.prepare(`SELECT "name" FROM "_chilms_migrations"`).all() as Array<{ name: string }>).map(
-      (r) => r.name,
-    ),
-  );
-  const files = readdirSync(dir)
+  const files = readdirSync(migrationsDir)
     .filter((f) => f.endsWith('.sql'))
     .sort();
-  for (const file of files) {
-    if (applied.has(file)) continue;
-    const sqlText = readFileSync(path.join(dir, file), 'utf8');
-    sqlite.exec(sqlText);
-    sqlite.prepare(`INSERT INTO "_chilms_migrations" ("name", "applied_at") VALUES (?, ?)`).run(file, Date.now());
+  for (const f of files) {
+    if (done.has(f)) continue;
+    const sql = readFileSync(path.join(migrationsDir, f), 'utf8');
+    await client.begin(async (tx) => {
+      await tx.unsafe(sql);
+      await tx`INSERT INTO _chilms_migrations (name, applied_at) VALUES (${f}, ${Date.now()})`;
+    });
+    console.log(`[migrations] applied ${f}`);
   }
 }

@@ -50,8 +50,9 @@ const webDist = webDistCandidates.find((p) => existsSync(path.join(p, 'index.htm
 
 if (webDist) {
   app.use(express.static(webDist));
-  app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api')) return next();
+  // SPA fallback — Express 5 dropped the '*' wildcard route syntax.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) return next();
     res.sendFile(path.join(webDist, 'index.html'));
   });
 }
@@ -64,12 +65,12 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
 
 const PORT = Number(process.env.PORT || 4000);
 
-runMigrations();
+await runMigrations();
 
 // First boot on a fresh host: seed the demo data once so the app works
 // out of the box (login accounts etc.). No-op when data already exists.
 try {
-  const first = db.select({ id: institutions.id }).from(institutions).limit(1).get();
+  const first = (await db.select({ id: institutions.id }).from(institutions).limit(1))[0];
   if (!first) {
     console.log('Empty database — seeding demo data…');
     await import('./db/seed.js');

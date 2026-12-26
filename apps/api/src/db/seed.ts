@@ -25,27 +25,27 @@ const DAY = 24 * 3600 * 1000;
 const now = Date.now();
 const PASSWORD = 'demo1234';
 
-runMigrations();
+await runMigrations();
 
 // wipe ------------------------------------------------------------------
 for (const t of [
   highlights, notifications, submissions, assignments, bookChapters, books,
   enrollments, parentStudents, courses, academicUnits, users, institutions,
 ]) {
-  db.delete(t).run();
+  await db.delete(t);
 }
 
 // platform super admin ----------------------------------------------------
-db.insert(users).values({
+await db.insert(users).values({
   institutionId: null,
   email: 'super@chilms.io',
   passwordHash: hashPassword(PASSWORD),
   fullName: 'مدير منصة CHILMS',
   role: 'PLATFORM_SUPER_ADMIN',
-}).run();
+});
 
 // CHI institution ---------------------------------------------------------
-const chi = db
+const chi = (await db
   .insert(institutions)
   .values({
     slug: 'chi',
@@ -60,131 +60,128 @@ const chi = db
     plan: 'pro',
     themeJson: JSON.stringify(DEFAULT_THEME),
   })
-  .returning()
-  .get();
+  .returning())[0];
 
 // users -------------------------------------------------------------------
-function addUser(
+async function addUser(
   email: string, fullName: string, role: string,
   extra: Partial<typeof users.$inferInsert> = {},
 ) {
-  return db
+  return (await db
     .insert(users)
     .values({
       institutionId: chi.id, email, fullName, role,
       passwordHash: hashPassword(PASSWORD), ...extra,
     })
-    .returning()
-    .get();
+    .returning())[0];
 }
 
-const admin = addUser('admin@chi.edu', 'د. خالد المنصوري', 'INSTITUTION_ADMIN', { code: 'ADM-001' });
-const manager = addUser('manager@chi.edu', 'د. ريهام فاروق', 'ACADEMIC_MANAGER', { code: 'AM-002' });
-const teacherCs = addUser('teacher.cs@chi.edu', 'د. سارة محمود', 'TEACHER', { code: 'T-CS-01', phone: '+20 100 111 2233' });
-const teacherEng = addUser('teacher.eng@chi.edu', 'د. أحمد الشريف', 'TEACHER', { code: 'T-ENG-01' });
-const teacherBis = addUser('teacher.bis@chi.edu', 'د. منى عبد الرحمن', 'TEACHER', { code: 'T-BIS-01' });
-const ta = addUser('ta@chi.edu', 'م. كريم سامي', 'TEACHING_ASSISTANT', { code: 'TA-01' });
+const admin = await addUser('admin@chi.edu', 'د. خالد المنصوري', 'INSTITUTION_ADMIN', { code: 'ADM-001' });
+const manager = await addUser('manager@chi.edu', 'د. ريهام فاروق', 'ACADEMIC_MANAGER', { code: 'AM-002' });
+const teacherCs = await addUser('teacher.cs@chi.edu', 'د. سارة محمود', 'TEACHER', { code: 'T-CS-01', phone: '+20 100 111 2233' });
+const teacherEng = await addUser('teacher.eng@chi.edu', 'د. أحمد الشريف', 'TEACHER', { code: 'T-ENG-01' });
+const teacherBis = await addUser('teacher.bis@chi.edu', 'د. منى عبد الرحمن', 'TEACHER', { code: 'T-BIS-01' });
+const ta = await addUser('ta@chi.edu', 'م. كريم سامي', 'TEACHING_ASSISTANT', { code: 'TA-01' });
 
-const omar = addUser('omar@chi.edu', 'عمر حسان', 'STUDENT', { code: '2023-001' });
-const nour = addUser('nour@chi.edu', 'نور الهدى سامح', 'STUDENT', { code: '2023-002' });
-const youssef = addUser('youssef@chi.edu', 'يوسف طارق', 'STUDENT', { code: '2023-003' });
-const farida = addUser('farida@chi.edu', 'فريدة عماد', 'STUDENT', { code: '2023-004' });
-const adam = addUser('adam@chi.edu', 'آدم وليد', 'STUDENT', { code: '2023-005' });
-const mariam = addUser('mariam@chi.edu', 'مريم خالد', 'STUDENT', { code: '2023-006' });
-const parent = addUser('parent@chi.edu', 'هاني حسان', 'PARENT', { phone: '+20 122 345 6789' });
+const omar = await addUser('omar@chi.edu', 'عمر حسان', 'STUDENT', { code: '2023-001' });
+const nour = await addUser('nour@chi.edu', 'نور الهدى سامح', 'STUDENT', { code: '2023-002' });
+const youssef = await addUser('youssef@chi.edu', 'يوسف طارق', 'STUDENT', { code: '2023-003' });
+const farida = await addUser('farida@chi.edu', 'فريدة عماد', 'STUDENT', { code: '2023-004' });
+const adam = await addUser('adam@chi.edu', 'آدم وليد', 'STUDENT', { code: '2023-005' });
+const mariam = await addUser('mariam@chi.edu', 'مريم خالد', 'STUDENT', { code: '2023-006' });
+const parent = await addUser('parent@chi.edu', 'هاني حسان', 'PARENT', { phone: '+20 122 345 6789' });
 
-db.insert(parentStudents).values({ institutionId: chi.id, parentId: parent.id, studentId: omar.id }).run();
+await db.insert(parentStudents).values({ institutionId: chi.id, parentId: parent.id, studentId: omar.id });
 
 // academic structure (university) ------------------------------------------
-function addUnit(
+async function addUnit(
   key: string, parentKey: string | null, kind: string, nameAr: string,
   accentColor = '', code = '',
 ) {
   const parentId = parentKey ? unitIds[parentKey] : null;
-  const row = db
+  const row = (await db
     .insert(academicUnits)
     .values({ institutionId: chi.id, parentId, kind, nameAr, code, accentColor })
-    .returning()
-    .get();
+    .returning())[0];
   unitIds[key] = row.id;
   return row;
 }
 const unitIds: Record<string, number> = {};
 
-addUnit('facEng', null, 'faculty', 'كلية الهندسة', '#eab830', 'ENG');
-addUnit('deptCompEng', 'facEng', 'department', 'هندسة الحاسبات والاتصالات', '#eab830', 'CE');
-addUnit('progSoft', 'deptCompEng', 'program', 'برنامج هندسة البرمجيات', '#eab830', 'SWE');
+await addUnit('facEng', null, 'faculty', 'كلية الهندسة', '#eab830', 'ENG');
+await addUnit('deptCompEng', 'facEng', 'department', 'هندسة الحاسبات والاتصالات', '#eab830', 'CE');
+await addUnit('progSoft', 'deptCompEng', 'program', 'برنامج هندسة البرمجيات', '#eab830', 'SWE');
 
-addUnit('facCs', null, 'faculty', 'كلية الحاسبات والذكاء الاصطناعي', '#00c451', 'CS');
-addUnit('deptCs', 'facCs', 'department', 'علوم الحاسب', '#00c451', 'CS');
-addUnit('progAi', 'deptCs', 'program', 'برنامج الذكاء الاصطناعي وعلوم البيانات', '#00c451', 'AI');
+await addUnit('facCs', null, 'faculty', 'كلية الحاسبات والذكاء الاصطناعي', '#00c451', 'CS');
+await addUnit('deptCs', 'facCs', 'department', 'علوم الحاسب', '#00c451', 'CS');
+await addUnit('progAi', 'deptCs', 'program', 'برنامج الذكاء الاصطناعي وعلوم البيانات', '#00c451', 'AI');
 
-addUnit('facBis', null, 'faculty', 'كلية إدارة الأعمال ونظم المعلومات', '#d80089', 'BIS');
-addUnit('deptIs', 'facBis', 'department', 'نظم معلومات الأعمال', '#d80089', 'IS');
-addUnit('deptBa', 'facBis', 'department', 'إدارة الأعمال', '#d80089', 'BA');
+await addUnit('facBis', null, 'faculty', 'كلية إدارة الأعمال ونظم المعلومات', '#d80089', 'BIS');
+await addUnit('deptIs', 'facBis', 'department', 'نظم معلومات الأعمال', '#d80089', 'IS');
+await addUnit('deptBa', 'facBis', 'department', 'إدارة الأعمال', '#d80089', 'BA');
 
-addUnit('sem1', null, 'semester', 'الفصل الدراسي الأول 2026/2027', '', 'F2026');
-addUnit('sem2', null, 'semester', 'الفصل الدراسي الثاني 2026/2027', '', 'S2027');
+await addUnit('sem1', null, 'semester', 'الفصل الدراسي الأول 2026/2027', '', 'F2026');
+await addUnit('sem2', null, 'semester', 'الفصل الدراسي الثاني 2026/2027', '', 'S2027');
 
 // courses -------------------------------------------------------------------
-function addCourse(data: Omit<typeof courses.$inferInsert, 'institutionId'>) {
-  return db.insert(courses).values({ institutionId: chi.id, ...data }).returning().get();
+async function addCourse(data: Omit<typeof courses.$inferInsert, 'institutionId'>) {
+  return (await db.insert(courses).values({ institutionId: chi.id, ...data }).returning())[0];
 }
 
-const cs101 = addCourse({
+const cs101 = await addCourse({
   unitId: unitIds.deptCs, teacherId: teacherCs.id, taId: ta.id,
   code: 'CS101', titleAr: 'مقدمة البرمجة باستخدام بايثون', titleEn: 'Introduction to Programming with Python',
   description: 'أساسيات البرمجة: المتغيرات، الشروط، الحلقات، الدوال وبنية البيانات البسيطة.',
   credits: 3, semesterLabel: 'الفصل الأول 2026/2027', accentColor: '#00c451', capacity: 40,
 });
-const cs205 = addCourse({
+const cs205 = await addCourse({
   unitId: unitIds.deptCs, teacherId: teacherCs.id, taId: ta.id,
   code: 'CS205', titleAr: 'هياكل البيانات والخوارزميات', titleEn: 'Data Structures & Algorithms',
   description: 'المصفوفات، القوائم المرتبطة، الأشجار، الجرافات، والفرز والبحث وتحليل التعقيد.',
   credits: 4, semesterLabel: 'الفصل الأول 2026/2027', accentColor: '#00c451', capacity: 35,
 });
-const eng110 = addCourse({
+const eng110 = await addCourse({
   unitId: unitIds.deptCompEng, teacherId: teacherEng.id,
   code: 'ENG110', titleAr: 'الرسم الهندسي والحاسب', titleEn: 'Engineering Drawing & CAD',
   description: 'قراءة الرسومات الهندسية وإنتاجها باستخدام برامج الرسم الحاسبي ثنائية وثلاثية الأبعاد.',
   credits: 2, semesterLabel: 'الفصل الأول 2026/2027', accentColor: '#eab830', capacity: 30,
 });
-const eng220 = addCourse({
+const eng220 = await addCourse({
   unitId: unitIds.deptCompEng, teacherId: teacherEng.id, taId: ta.id,
   code: 'ENG220', titleAr: 'الدوائر الكهربائية', titleEn: 'Electric Circuits',
   description: 'قوانين أوم وكيرشوف، تحليل الدوائر، والمكونات الأساسية في المعمل والتطبيق.',
   credits: 3, semesterLabel: 'الفصل الأول 2026/2027', accentColor: '#eab830', capacity: 30,
 });
-const bis210 = addCourse({
+const bis210 = await addCourse({
   unitId: unitIds.deptIs, teacherId: teacherBis.id,
   code: 'BIS210', titleAr: 'نظم المعلومات الإدارية', titleEn: 'Management Information Systems',
   description: 'كيف تدعم نظم المعلومات اتخاذ القرار داخل المؤسسات، ودورة حياة النظام.',
   credits: 3, semesterLabel: 'الفصل الأول 2026/2027', accentColor: '#d80089', capacity: 45,
 });
-const bis315 = addCourse({
+const bis315 = await addCourse({
   unitId: unitIds.deptBa, teacherId: teacherBis.id,
   code: 'BIS315', titleAr: 'إدارة المشروعات', titleEn: 'Project Management',
   description: 'تخطيط المشروعات وجدولة الأعمال وإدارة المخاطر والموارد باستخدام أدوات حديثة.',
   credits: 3, semesterLabel: 'الفصل الثاني 2026/2027', accentColor: '#d80089', capacity: 40, status: 'active',
 });
 
-function enroll(courseId: number, studentId: number) {
-  db.insert(enrollments).values({ institutionId: chi.id, courseId, studentId }).run();
+async function enroll(courseId: number, studentId: number) {
+  await db.insert(enrollments).values({ institutionId: chi.id, courseId, studentId });
 }
-[omar, nour, youssef, farida].forEach((s) => enroll(cs101.id, s.id));
-[omar, farida, mariam].forEach((s) => enroll(cs205.id, s.id));
-[adam, youssef, mariam].forEach((s) => enroll(eng110.id, s.id));
-[adam, mariam, omar].forEach((s) => enroll(eng220.id, s.id));
-[nour, adam, farida, youssef].forEach((s) => enroll(bis210.id, s.id));
-[nour, mariam].forEach((s) => enroll(bis315.id, s.id));
+for (const s of [omar, nour, youssef, farida]) await enroll(cs101.id, s.id);
+for (const s of [omar, farida, mariam]) await enroll(cs205.id, s.id);
+for (const s of [adam, youssef, mariam]) await enroll(eng110.id, s.id);
+for (const s of [adam, mariam, omar]) await enroll(eng220.id, s.id);
+for (const s of [nour, adam, farida, youssef]) await enroll(bis210.id, s.id);
+for (const s of [nour, mariam]) await enroll(bis315.id, s.id);
 
 // books + chapters ------------------------------------------------------------
-const book1 = db.insert(books).values({
+const book1 = (await db.insert(books).values({
   institutionId: chi.id, titleAr: 'أساسيات الخوارزميات وبنية البيانات',
   titleEn: 'Algorithms & Data Structures Fundamentals', author: 'د. سارة محمود',
   description: 'مدخل عملي إلى الخوارزميات وهياكل البيانات الأساسية مع أمثلة محلولة وتمارين.',
   courseId: cs205.id, coverColor: '#00c451', createdBy: teacherCs.id,
-}).returning().get();
+}).returning())[0];
 
 const chapters1: Array<[string, string[]]> = [
   ['ما الخوارزمية؟', [
@@ -214,20 +211,20 @@ const chapters1: Array<[string, string[]]> = [
 ];
 
 const chapterRows: Array<{ id: number; paragraphs: string[] }> = [];
-chapters1.forEach(([title, paragraphs], idx) => {
-  const row = db.insert(bookChapters).values({
+for (const [idx, [title, paragraphs]] of chapters1.entries()) {
+  const row = (await db.insert(bookChapters).values({
     institutionId: chi.id, bookId: book1.id, titleAr: title, sortOrder: idx,
     contentJson: JSON.stringify(paragraphs),
-  }).returning().get();
+  }).returning())[0];
   chapterRows.push({ id: row.id, paragraphs });
-});
+}
 
-const book2 = db.insert(books).values({
+const book2 = (await db.insert(books).values({
   institutionId: chi.id, titleAr: 'مقدمة في نظم المعلومات الإدارية',
   titleEn: 'Introduction to Management Information Systems', author: 'د. منى عبد الرحمن',
   description: 'كيف توظف المؤسسات التكنولوجيا والنظم لدعم اتخاذ القرار وتحسين الأداء.',
   courseId: bis210.id, coverColor: '#d80089', createdBy: teacherBis.id,
-}).returning().get();
+}).returning())[0];
 
 const chapters2: Array<[string, string[]]> = [
   ['ما نظام المعلومات؟', [
@@ -241,12 +238,12 @@ const chapters2: Array<[string, string[]]> = [
     'الخلاصة: التقنية وحدها لا تصنع النجاح. مؤسسة تستثمر في الناس والإجراءات إلى جانب الأنظمة تحقق أضعاف ما تحققه مؤسسة تشتري أحدث الأجهزة فقط. هذه هي الرسالة المركزية لعلم نظم المعلومات الإدارية.',
   ]],
 ];
-chapters2.forEach(([title, paragraphs], idx) => {
-  db.insert(bookChapters).values({
+for (const [idx, [title, paragraphs]] of chapters2.entries()) {
+  await db.insert(bookChapters).values({
     institutionId: chi.id, bookId: book2.id, titleAr: title, sortOrder: idx,
     contentJson: JSON.stringify(paragraphs),
-  }).run();
-});
+  });
+}
 
 // seed one highlight for Omar in chapter 1 --------------------------------
 {
@@ -254,104 +251,104 @@ chapters2.forEach(([title, paragraphs], idx) => {
   const phrase = 'الخوارزمية هي مجموعة من الخطوات الدقيقة';
   const start = para.indexOf(phrase);
   if (start >= 0) {
-    db.insert(highlights).values({
+    await db.insert(highlights).values({
       institutionId: chi.id, userId: omar.id, bookId: book1.id, chapterId: chapterRows[0].id,
       paragraphIndex: 0, startOffset: start, endOffset: start + phrase.length,
       text: phrase, color: '#fde047', note: 'تعريف مهم — يُحفظ للامتحان',
-    }).run();
+    });
   }
 }
 
 // assignments + submissions -------------------------------------------------
-function addAssignment(data: Omit<typeof assignments.$inferInsert, 'institutionId'>) {
-  return db.insert(assignments).values({ institutionId: chi.id, ...data }).returning().get();
+async function addAssignment(data: Omit<typeof assignments.$inferInsert, 'institutionId'>) {
+  return (await db.insert(assignments).values({ institutionId: chi.id, ...data }).returning())[0];
 }
-function addSubmission(data: Omit<typeof submissions.$inferInsert, 'institutionId'>) {
-  return db.insert(submissions).values({ institutionId: chi.id, ...data }).returning().get();
+async function addSubmission(data: Omit<typeof submissions.$inferInsert, 'institutionId'>) {
+  return (await db.insert(submissions).values({ institutionId: chi.id, ...data }).returning())[0];
 }
 
-const a1 = addAssignment({
+const a1 = await addAssignment({
   courseId: cs101.id, teacherId: teacherCs.id,
   titleAr: 'الواجب الأول: متغيرات وشروط',
   description: 'اكتب برنامج بايثون يقرأ عمر المستخدم ويطبع رسالة مناسبة حسب الفئة العمرية، مع تعليقات واضحة على الكود.',
   dueAt: now - 2 * DAY, maxScore: 20,
 });
-const a2 = addAssignment({
+const a2 = await addAssignment({
   courseId: cs101.id, teacherId: teacherCs.id,
   titleAr: 'الواجب الثاني: الحلقات والدوال',
   description: 'نفّذ دالة لحساب الأعداد الأولية حتى عدد معين، واشرح تعقيد الحل في فقرة قصيرة.',
   dueAt: now + 5 * DAY, maxScore: 20,
 });
-const a3 = addAssignment({
+const a3 = await addAssignment({
   courseId: cs205.id, teacherId: teacherCs.id,
   titleAr: 'مشروع المصفوفات والبحث الثنائي',
   description: 'قارن عملياً بين البحث الخطي والثنائي على مصفوفة مرتبة كبيرة، وارفع تقريرك مع القياسات.',
   dueAt: now + 3 * DAY, maxScore: 50,
 });
-const a4 = addAssignment({
+const a4 = await addAssignment({
   courseId: eng110.id, teacherId: teacherEng.id,
   titleAr: 'رسم فني لقطعة ميكانيكية',
   description: 'ارسم الإسقاطات الثلاثة للقطعة المرفقة في المحاضرة مع توضيح الأبعاد الأساسية.',
   dueAt: now - 1 * DAY, maxScore: 30,
 });
-const a5 = addAssignment({
+const a5 = await addAssignment({
   courseId: eng220.id, teacherId: teacherEng.id,
   titleAr: 'تقرير معمل الدوائر: قانون أوم',
   description: 'لخّص تجربة المعمل مع الجداول والنتائج واستنتاج لا يتجاوز صفحة.',
   dueAt: now - 4 * DAY, maxScore: 30,
 });
-const a6 = addAssignment({
+const a6 = await addAssignment({
   courseId: bis210.id, teacherId: teacherBis.id,
   titleAr: 'دراسة حالة: نظام مخزون لشركة تجزئة',
   description: 'حلّل احتياجات نظام المخزون المقترح واقترح ثلاثة مؤشرات أداء للإدارة.',
   dueAt: now + 7 * DAY, maxScore: 40,
 });
 
-addSubmission({
+await addSubmission({
   assignmentId: a1.id, studentId: omar.id,
   content: 'كتبت البرنامج باستخدام if/elif/else للفئات العمرية، وأضفت تحققاً من إدخال رقم سالب.',
   fileName: 'omar_w1.py', status: 'graded', score: 18,
   feedback: 'حل ممتاز وتنظيم واضح. ملحوظة بسيطة: جرّب استخدام دالة منفصلة لكل فئة في الواجب القادم.',
   submittedAt: now - 3 * DAY, gradedAt: now - 2 * DAY, gradedBy: teacherCs.id,
 });
-addSubmission({
+await addSubmission({
   assignmentId: a1.id, studentId: nour.id,
   content: 'أنجزت المطلوب مع اختبارات لثلاث حالات إدخال مختلفة موثقة في نهاية الملف.',
   fileName: 'nour_w1.py', status: 'submitted', submittedAt: now - 2 * DAY,
 });
-addSubmission({
+await addSubmission({
   assignmentId: a3.id, studentId: farida.id,
   content: 'أرفقت جدول المقارنة بين طريقة البحثين على أحجام متزايدة، والنتائج تؤكد الفارق اللوغاريتمي.',
   fileName: 'farida_project.pdf', status: 'submitted', submittedAt: now - 1 * DAY,
 });
-addSubmission({
+await addSubmission({
   assignmentId: a4.id, studentId: adam.id,
   content: 'الرسم مكتمل أبعاده، أرجو مراجعة خطوط الإخفاء في الإسقاط الجانبي.',
   fileName: 'adam_drawing.dwg', status: 'submitted', submittedAt: now - 1 * DAY,
 });
-addSubmission({
+await addSubmission({
   assignmentId: a5.id, studentId: mariam.id,
   content: 'التقرير يشمل جدول القياسات وخطأ النسبة المئوية بين النظري والعملي.',
   fileName: 'mariam_lab_report.pdf', status: 'graded', score: 27,
   feedback: 'تحليل دقيق ومناقشة ممتازة لمصادر الخطأ.',
   submittedAt: now - 5 * DAY, gradedAt: now - 4 * DAY, gradedBy: teacherEng.id,
 });
-addSubmission({
+await addSubmission({
   assignmentId: a5.id, studentId: omar.id,
   content: 'سلّمت التقرير مبدئياً وانتظر تعليماتك حول تنسيق الجداول.',
   fileName: 'omar_lab.pdf', status: 'submitted', submittedAt: now - 4 * DAY,
 });
 
 // notifications ---------------------------------------------------------------
-function notifyUser(userId: number, titleAr: string, bodyAr: string, type: string, link = '') {
-  db.insert(notifications).values({ institutionId: chi.id, userId, titleAr, bodyAr, type, link }).run();
+async function notifyUser(userId: number, titleAr: string, bodyAr: string, type: string, link = '') {
+  await db.insert(notifications).values({ institutionId: chi.id, userId, titleAr, bodyAr, type, link });
 }
-notifyUser(omar.id, 'تم تصحيح واجب: الواجب الأول', 'حصلت على 18 من 20 — راجع ملاحظات المدرس.', 'grade', '/app/grades');
-notifyUser(teacherCs.id, 'تسليم جديد بانتظار التصحيح', 'نور الهدى سامح سلّمت: الواجب الأول', 'submission', '/app/assignments');
-notifyUser(teacherCs.id, 'تسليم جديد بانتظار التصحيح', 'فريدة عماد سلّمت: مشروع المصفوفات', 'submission', '/app/assignments');
-notifyUser(omar.id, 'واجب جديد: الواجب الثاني', 'في كورس مقدمة البرمجة — الموعد النهائي بعد أيام.', 'assignment', '/app/assignments');
-notifyUser(parent.id, 'تحديث أكاديمي عن عمر حسان', 'تم تصحيح واجب مقدمة البرمجة: 18 من 20.', 'grade', '/app/grades');
-notifyUser(admin.id, 'أهلاً بك في CHILMS', 'تم تجهيز مؤسسة CHI بنجاح. ابدأ بإعداد الهيكل الأكاديمي والمستخدمين.', 'info', '/app/structure');
+await notifyUser(omar.id, 'تم تصحيح واجب: الواجب الأول', 'حصلت على 18 من 20 — راجع ملاحظات المدرس.', 'grade', '/app/grades');
+await notifyUser(teacherCs.id, 'تسليم جديد بانتظار التصحيح', 'نور الهدى سامح سلّمت: الواجب الأول', 'submission', '/app/assignments');
+await notifyUser(teacherCs.id, 'تسليم جديد بانتظار التصحيح', 'فريدة عماد سلّمت: مشروع المصفوفات', 'submission', '/app/assignments');
+await notifyUser(omar.id, 'واجب جديد: الواجب الثاني', 'في كورس مقدمة البرمجة — الموعد النهائي بعد أيام.', 'assignment', '/app/assignments');
+await notifyUser(parent.id, 'تحديث أكاديمي عن عمر حسان', 'تم تصحيح واجب مقدمة البرمجة: 18 من 20.', 'grade', '/app/grades');
+await notifyUser(admin.id, 'أهلاً بك في CHILMS', 'تم تجهيز مؤسسة CHI بنجاح. ابدأ بإعداد الهيكل الأكاديمي والمستخدمين.', 'info', '/app/structure');
 
 console.log('Seed complete — CHI Institute tenant created.');
 console.log('Demo accounts (password: demo1234):');

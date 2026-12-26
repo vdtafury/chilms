@@ -1,6 +1,7 @@
-# Production target database (PostgreSQL).
-# The MVP runs on SQLite via Drizzle ORM; the schema is provider-portable and
-# this compose file is the path for deploys that need PostgreSQL.
+# Local PostgreSQL for development (the app runs on Postgres everywhere;
+# production uses Supabase — see README → Deployment).
+#   docker compose up -d
+#   DATABASE_URL=postgresql://chilms:chilms@localhost:5432/chilms npm run dev:api
 services:
   db:
     image: postgres:16-alpine

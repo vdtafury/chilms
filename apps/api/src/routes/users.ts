@@ -41,21 +41,22 @@ function canManage(reqRole: string, targetRole?: string) {
   return false;
 }
 
-function withLinks(u: typeof users.$inferSelect) {
+async function withLinks(u: typeof users.$inferSelect) {
   const base = publicUser(u);
   if (u.role !== 'PARENT') return base;
-  const links = db.select().from(parentStudents).where(eq(parentStudents.parentId, u.id)).all();
-  const students = links
-    .map((l) => db.select().from(users).where(eq(users.id, l.studentId)).get())
+  const links = await db.select().from(parentStudents).where(eq(parentStudents.parentId, u.id));
+  const students = (
+    await Promise.all(links.map(async (l) => (await db.select().from(users).where(eq(users.id, l.studentId)).limit(1))[0]))
+  )
     .filter(Boolean)
     .map((s) => publicUser(s!));
   return { ...base, linkedStudents: students };
 }
 
-usersRouter.get('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), (req, res) => {
+usersRouter.get('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
-  let rows = db.select().from(users).where(eq(users.institutionId, tid)).orderBy(desc(users.createdAt)).all();
+  let rows = await db.select().from(users).where(eq(users.institutionId, tid)).orderBy(desc(users.createdAt));
   const role = typeof req.query.role === 'string' ? req.query.role : '';
   if (role) rows = rows.filter((r) => r.role === role);
   const q = (typeof req.query.search === 'string' ? req.query.search : '').trim().toLowerCase();
@@ -64,31 +65,29 @@ usersRouter.get('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', '
   res.json(rows.map(withLinks));
 });
 
-usersRouter.get('/students', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), (req, res) => {
+usersRouter.get('/students', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER', 'TEACHER', 'TEACHING_ASSISTANT'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
-  const rows = db
+  const rows = await db
     .select()
     .from(users)
     .where(and(eq(users.institutionId, tid), eq(users.role, 'STUDENT'), eq(users.status, 'active')))
-    .orderBy(users.fullName)
-    .all();
+    .orderBy(users.fullName);
   res.json(rows.map(publicUser));
 });
 
-usersRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), (req, res) => {
+usersRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
   if (!canManage(req.user!.role, parsed.data.role)) return res.status(403).json({ error: 'ليس لديك صلاحية إنشاء هذا الدور' });
-  const exists = db
+  const exists = (await db
     .select()
     .from(users)
-    .where(and(eq(users.institutionId, tid), eq(users.email, parsed.data.email.toLowerCase())))
-    .get();
+    .where(and(eq(users.institutionId, tid), eq(users.email, parsed.data.email.toLowerCase()))).limit(1))[0];
   if (exists) return res.status(400).json({ error: 'البريد مستخدم مسبقاً في هذه المؤسسة' });
-  const row = db
+  const row = (await db
     .insert(users)
     .values({
       institutionId: tid,
@@ -99,23 +98,22 @@ usersRouter.post('/', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 
       phone: parsed.data.phone,
       code: parsed.data.code,
     })
-    .returning()
-    .get();
+    .returning())[0];
   if (parsed.data.role === 'PARENT' && parsed.data.studentIds?.length) {
     for (const sid of parsed.data.studentIds) {
-      db.insert(parentStudents).values({ institutionId: tid, parentId: row.id, studentId: sid }).run();
+      await db.insert(parentStudents).values({ institutionId: tid, parentId: row.id, studentId: sid });
     }
   }
-  res.status(201).json(withLinks(row));
+  res.status(201).json(await withLinks(row));
 });
 
-usersRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), (req, res) => {
+usersRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const id = Number(req.params.id);
   const parsed = patchSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.issues[0]?.message || 'بيانات غير صحيحة' });
-  const existing = db.select().from(users).where(and(eq(users.id, id), eq(users.institutionId, tid))).get();
+  const existing = (await db.select().from(users).where(and(eq(users.id, id), eq(users.institutionId, tid))).limit(1))[0];
   if (!existing) return res.status(404).json({ error: 'المستخدم غير موجود' });
   if (!canManage(req.user!.role, parsed.data.role || existing.role)) {
     return res.status(403).json({ error: 'ليس لديك صلاحية تعديل هذا المستخدم' });
@@ -123,25 +121,25 @@ usersRouter.patch('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMI
   const { password, studentIds, ...rest } = parsed.data;
   const patch: Partial<typeof users.$inferInsert> = { ...rest, updatedAt: Date.now() };
   if (password) patch.passwordHash = hashPassword(password);
-  const updated = db.update(users).set(patch).where(eq(users.id, id)).returning().get();
+  const updated = (await db.update(users).set(patch).where(eq(users.id, id)).returning())[0];
 
   if (studentIds) {
-    db.delete(parentStudents).where(eq(parentStudents.parentId, id)).run();
+    await db.delete(parentStudents).where(eq(parentStudents.parentId, id));
     for (const sid of studentIds) {
-      const student = db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).get();
-      if (student) db.insert(parentStudents).values({ institutionId: tid, parentId: id, studentId: sid }).run();
+      const student = (await db.select().from(users).where(and(eq(users.id, sid), eq(users.institutionId, tid), eq(users.role, 'STUDENT'))).limit(1))[0];
+      if (student) await db.insert(parentStudents).values({ institutionId: tid, parentId: id, studentId: sid });
     }
   }
-  res.json(withLinks(updated));
+  res.json(await withLinks(updated));
 });
 
-usersRouter.delete('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), (req, res) => {
+usersRouter.delete('/:id', requireRoles('PLATFORM_SUPER_ADMIN', 'INSTITUTION_ADMIN', 'ACADEMIC_MANAGER'), async (req, res) => {
   const tid = requireTenant(req, res);
   if (!tid) return;
   const id = Number(req.params.id);
   if (id === req.user!.id) return res.status(400).json({ error: 'لا يمكنك إيقاف حسابك الحالي' });
-  const existing = db.select().from(users).where(and(eq(users.id, id), eq(users.institutionId, tid))).get();
+  const existing = (await db.select().from(users).where(and(eq(users.id, id), eq(users.institutionId, tid))).limit(1))[0];
   if (!existing) return res.status(404).json({ error: 'المستخدم غير موجود' });
-  db.update(users).set({ status: 'inactive', updatedAt: Date.now() }).where(eq(users.id, id)).run();
+  await db.update(users).set({ status: 'inactive', updatedAt: Date.now() }).where(eq(users.id, id));
   res.json({ ok: true });
 });

@@ -1,13 +1,13 @@
 # CHILMS — one-click deploy on Render (free plan works for demos).
 #
 # The service builds the web app too and serves API + SPA from a single
-# URL, so it can be used stand-alone — or as the backend for the Vercel
-# frontend (then set VITE_API_BASE_URL on Vercel to this service URL).
+# URL — or as the backend for the Vercel frontend (then set
+# VITE_API_BASE_URL on Vercel to this service URL).
 #
-# Database: SQLite file inside the service. On the free plan the
-# filesystem is ephemeral — the demo data auto-seeds on first boot
-# (see apps/api/src/index.ts). For persistence use a Render Disk and
-# set DB_PATH to a path on it, or migrate to Postgres (docker-compose).
+# Database: PostgreSQL via Supabase. Create a free project at
+# supabase.com, then set DATABASE_URL below (Session pooler connection
+# string: Project Settings → Database → Connection pooling). Migrations
+# and the demo seed run automatically on first boot.
 services:
   - type: web
     name: chilms-api
@@ -16,3 +16,6 @@ services:
     buildCommand: npm install && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
