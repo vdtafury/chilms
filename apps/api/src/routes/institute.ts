@@ -31,6 +31,7 @@ const patchSchema = z.object({
 
 /** Public institute profile (login branding, footer, settings form load). */
 instituteRouter.get('/', async (_req, res) => {
+  res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
   res.json(serializeInstitute(await getInstitute()));
 });
 

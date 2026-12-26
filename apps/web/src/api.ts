@@ -1,42 +1,82 @@
 const TOKEN_KEY = 'chilms_token';
 
+// Lightweight in-memory GET cache (20s TTL) so tab switches render instantly.
+// Automatically cleared on any mutation (POST/PATCH/PUT/DELETE) or auth change.
+const GET_CACHE_TTL_MS = 20_000;
+const getCache = new Map<string, { ts: number; data: unknown }>();
+const inflightGet = new Map<string, Promise<unknown>>();
+
+export function clearApiCache() {
+  getCache.clear();
+  inflightGet.clear();
+}
+
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
 }
 export function setToken(token: string | null) {
+  clearApiCache();
   if (token) localStorage.setItem(TOKEN_KEY, token);
   else localStorage.removeItem(TOKEN_KEY);
 }
 
-/**
- * Base URL for API calls. Empty = same origin (default: API serves the SPA).
- * Set VITE_API_BASE_URL when the frontend is hosted separately (e.g. Vercel)
- * and the API lives on another origin (e.g. Render).
- */
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/$/, '');
 
 interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown;
+  noCache?: boolean;
 }
 
 export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
-  const { body, ...init } = opts;
+  const { body, noCache, ...init } = opts;
+  const method = (init.method || 'GET').toUpperCase();
+  const url = path.startsWith('/api') ? `${API_BASE}${path}` : `${API_BASE}/api${path}`;
+  const token = getToken();
+
+  // Deduplicate + cache GET requests per token
+  const cacheKey = `${token || 'anon'}:${url}`;
+  if (method === 'GET' && !noCache) {
+    const cached = getCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < GET_CACHE_TTL_MS) {
+      return cached.data as T;
+    }
+    const existing = inflightGet.get(cacheKey);
+    if (existing) return existing as Promise<T>;
+  }
+
+  // Any write invalidates cached GET responses so UI stays 100% fresh
+  if (method !== 'GET') {
+    getCache.clear();
+  }
+
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(init.headers as Record<string, string> | undefined),
   };
-  const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(path.startsWith('/api') ? `${API_BASE}${path}` : `${API_BASE}/api${path}`, {
+
+  const reqPromise = fetch(url, {
     ...init,
+    method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).then(async (res) => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error((data as { error?: string }).error || `خطأ ${res.status}`);
+    }
+    if (method === 'GET' && !noCache) {
+      getCache.set(cacheKey, { ts: Date.now(), data });
+    }
+    return data as T;
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error((data as { error?: string }).error || `خطأ ${res.status}`);
+
+  if (method === 'GET' && !noCache) {
+    inflightGet.set(cacheKey, reqPromise);
+    reqPromise.finally(() => inflightGet.delete(cacheKey));
   }
-  return data as T;
+
+  return reqPromise;
 }
 
 export const fmtDate = (ts?: number | null) =>

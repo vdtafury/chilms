@@ -88,12 +88,12 @@ export default function AppShell() {
         .then((d) => alive && setUnread(d.unreadCount))
         .catch(() => {});
     load();
-    const t = setInterval(load, 45000);
+    const t = setInterval(load, 60000);
     return () => {
       alive = false;
       clearInterval(t);
     };
-  }, [location.pathname]);
+  }, []);
 
   if (!user) return null;
   const items = navForRole(user.role);
