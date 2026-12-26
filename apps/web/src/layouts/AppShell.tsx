@@ -110,160 +110,158 @@ export default function AppShell() {
         تخطَّ إلى المحتوى الرئيسي
       </a>
 
-      {/* Floating Apple Liquid Glass Top Navbar (No Sidebar) */}
-      <div className="sticky top-0 z-40 px-3 pt-3 sm:px-6 sm:pt-4">
-        <header className="glass-nav mx-auto max-w-[1260px] rounded-2xl px-3 py-2 sm:px-4">
-          <div className="flex items-center justify-between gap-3">
-            {/* Brand */}
-            <Link
-              to="/app/dashboard"
-              className="flex shrink-0 items-center gap-2.5 rounded-xl px-1.5 py-1 transition-opacity hover:opacity-90"
-            >
-              <img
-                src="/logo.png"
-                alt=""
-                className="h-9 w-9 shrink-0 rounded-xl object-contain"
-                aria-hidden
-              />
-              <div className="hidden min-w-0 sm:block">
-                <p className="truncate text-[14px] font-bold leading-4 text-ink dark:text-white">
-                  {brandTitle}
-                </p>
-                <p className="truncate text-[11px] leading-4 text-ink/55 dark:text-white/55">
-                  {ROLE_LABELS[user.role]}
-                </p>
-              </div>
-            </Link>
+      {/* Full-Width Flush Translucent Top Navbar */}
+      <header className="glass-nav sticky top-0 z-40 w-full">
+        <div className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6">
+          {/* Brand */}
+          <Link
+            to="/app/dashboard"
+            className="flex shrink-0 items-center gap-2.5 rounded-lg py-1 transition-opacity hover:opacity-90"
+          >
+            <img
+              src="/logo.png"
+              alt=""
+              className="h-9 w-9 shrink-0 rounded-lg object-contain"
+              aria-hidden
+            />
+            <div className="hidden min-w-0 sm:block">
+              <p className="truncate text-[14px] font-bold leading-4 text-ink dark:text-white">
+                {brandTitle}
+              </p>
+              <p className="truncate text-[11px] leading-4 text-ink/55 dark:text-white/55">
+                {ROLE_LABELS[user.role]}
+              </p>
+            </div>
+          </Link>
 
-            {/* Center Glass Segmented Tabs (Desktop) */}
-            <nav
-              aria-label="التنقل الرئيسي"
-              className="glass-dock no-scrollbar hidden max-w-[680px] items-center gap-1 overflow-x-auto rounded-full p-1 lg:flex"
+          {/* Center Tabs (Desktop) */}
+          <nav
+            aria-label="التنقل الرئيسي"
+            className="no-scrollbar hidden items-center gap-1 overflow-x-auto lg:flex"
+          >
+            {items.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                    isActive
+                      ? 'glass-tab-active'
+                      : 'text-ink/75 hover:bg-ink/[0.06] hover:text-ink dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-white'
+                  }`
+                }
+              >
+                {item.icon}
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+
+          {/* Right Controls (Theme, Notifications, User, Mobile Menu) */}
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              onClick={() => setDark((d) => !d)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink/75 transition-all hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent"
+              aria-label={dark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
+              title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
             >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+
+            <NavLink
+              to="/app/notifications"
+              className={({ isActive }) =>
+                `relative flex h-9 w-9 items-center justify-center rounded-full transition-all ${
+                  isActive
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-ink/75 hover:bg-ink/[0.06] hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent'
+                }`
+              }
+              aria-label={unread ? `الإشعارات، ${unread} غير مقروء` : 'الإشعارات'}
+              title="الإشعارات"
+            >
+              <Bell size={18} />
+              {unread > 0 && (
+                <span className="num absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-sm">
+                  {unread}
+                </span>
+              )}
+            </NavLink>
+
+            {/* User */}
+            <div className="glass-dock hidden items-center gap-2 rounded-full py-1 pe-1.5 ps-2.5 sm:flex">
+              <Avatar name={user.fullName} size={28} />
+              <span className="max-w-[110px] truncate text-xs font-bold text-ink dark:text-white">
+                {user.fullName}
+              </span>
+              <button
+                onClick={() => {
+                  logout();
+                  navigate('/login');
+                }}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-ink/60 transition-colors hover:bg-red-500/15 hover:text-red-600 dark:text-white/60 dark:hover:text-red-400"
+                title="تسجيل الخروج"
+                aria-label="تسجيل الخروج"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setMobileOpen((o) => !o)}
+              className="flex h-9 w-9 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-ink/[0.06] lg:hidden dark:text-white/80 dark:hover:bg-white/10"
+              aria-label={mobileOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+            >
+              {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile / Tablet Dropdown Tabs */}
+        {mobileOpen && (
+          <div className="animate-pop border-t border-ink/10 px-4 py-3 lg:hidden dark:border-white/10">
+            <nav aria-label="التنقل على الجوال" className="mx-auto grid max-w-[1360px] grid-cols-2 gap-1.5 sm:grid-cols-3">
               {items.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   className={({ isActive }) =>
-                    `inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-semibold transition-all duration-200 ${
+                    `flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all ${
                       isActive
                         ? 'glass-tab-active'
-                        : 'text-ink/75 hover:bg-white/60 hover:text-ink dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-white'
+                        : 'bg-ink/[0.04] text-ink/80 hover:bg-ink/[0.08] dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/12'
                     }`
                   }
                 >
                   {item.icon}
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                 </NavLink>
               ))}
             </nav>
 
-            {/* Right Controls (Theme, Notifications, User Pill, Mobile Menu) */}
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                onClick={() => setDark((d) => !d)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ink/75 transition-all hover:bg-white/70 hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent"
-                aria-label={dark ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
-                title={dark ? 'الوضع النهاري' : 'الوضع الليلي'}
-              >
-                {dark ? <Sun size={18} /> : <Moon size={18} />}
-              </button>
-
-              <NavLink
-                to="/app/notifications"
-                className={({ isActive }) =>
-                  `relative flex h-9 w-9 items-center justify-center rounded-full transition-all ${
-                    isActive
-                      ? 'bg-primary text-white shadow-sm'
-                      : 'text-ink/75 hover:bg-white/70 hover:text-primary dark:text-white/75 dark:hover:bg-white/10 dark:hover:text-accent'
-                  }`
-                }
-                aria-label={unread ? `الإشعارات، ${unread} غير مقروء` : 'الإشعارات'}
-                title="الإشعارات"
-              >
-                <Bell size={18} />
-                {unread > 0 && (
-                  <span className="num absolute -top-0.5 -left-0.5 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white shadow-sm">
-                    {unread}
-                  </span>
-                )}
-              </NavLink>
-
-              {/* User Glass Pill */}
-              <div className="glass-dock hidden items-center gap-2 rounded-full py-1 pe-1.5 ps-2.5 sm:flex">
-                <Avatar name={user.fullName} size={28} />
-                <span className="max-w-[110px] truncate text-xs font-bold text-ink dark:text-white">
-                  {user.fullName}
-                </span>
-                <button
-                  onClick={() => {
-                    logout();
-                    navigate('/login');
-                  }}
-                  className="flex h-7 w-7 items-center justify-center rounded-full text-ink/60 transition-colors hover:bg-red-500/15 hover:text-red-600 dark:text-white/60 dark:hover:text-red-400"
-                  title="تسجيل الخروج"
-                  aria-label="تسجيل الخروج"
-                >
-                  <LogOut size={14} />
-                </button>
+            <div className="mx-auto mt-3 flex max-w-[1360px] items-center justify-between border-t border-ink/10 pt-3 sm:hidden dark:border-white/10">
+              <div className="flex items-center gap-2.5">
+                <Avatar name={user.fullName} size={32} />
+                <div>
+                  <p className="text-xs font-bold text-ink dark:text-white">{user.fullName}</p>
+                  <p className="text-[11px] text-ink/55 dark:text-white/55">{ROLE_LABELS[user.role]}</p>
+                </div>
               </div>
-
-              {/* Mobile Menu Button */}
               <button
-                onClick={() => setMobileOpen((o) => !o)}
-                className="flex h-9 w-9 items-center justify-center rounded-full text-ink/80 transition-colors hover:bg-white/70 lg:hidden dark:text-white/80 dark:hover:bg-white/10"
-                aria-label={mobileOpen ? 'إغلاق القائمة' : 'فتح القائمة'}
+                onClick={() => {
+                  logout();
+                  navigate('/login');
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-red-500/12 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400"
               >
-                {mobileOpen ? <X size={19} /> : <Menu size={19} />}
+                <LogOut size={14} />
+                <span>خروج</span>
               </button>
             </div>
           </div>
-
-          {/* Mobile / Tablet Glass Dropdown Tabs */}
-          {mobileOpen && (
-            <div className="animate-pop mt-3 border-t border-ink/10 pt-3 lg:hidden dark:border-white/10">
-              <nav aria-label="التنقل على الجوال" className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                {items.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition-all ${
-                        isActive
-                          ? 'glass-tab-active'
-                          : 'bg-white/40 text-ink/80 hover:bg-white/75 dark:bg-white/5 dark:text-white/80 dark:hover:bg-white/12'
-                      }`
-                    }
-                  >
-                    {item.icon}
-                    <span className="truncate">{item.label}</span>
-                  </NavLink>
-                ))}
-              </nav>
-
-              <div className="mt-3 flex items-center justify-between border-t border-ink/10 pt-3 sm:hidden dark:border-white/10">
-                <div className="flex items-center gap-2.5">
-                  <Avatar name={user.fullName} size={32} />
-                  <div>
-                    <p className="text-xs font-bold text-ink dark:text-white">{user.fullName}</p>
-                    <p className="text-[11px] text-ink/55 dark:text-white/55">{ROLE_LABELS[user.role]}</p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => {
-                    logout();
-                    navigate('/login');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-500/12 px-3 py-1.5 text-xs font-bold text-red-700 dark:text-red-400"
-                >
-                  <LogOut size={14} />
-                  <span>خروج</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </header>
-      </div>
+        )}
+      </header>
 
       {/* Main Content */}
       <main
