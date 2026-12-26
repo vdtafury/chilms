@@ -1,9 +1,9 @@
-import { Eye, EyeOff, GraduationCap, Lock, Mail } from 'lucide-react';
+import { Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Button, Field, Input, Select } from '../components/ui';
+import { Button, Field, Input } from '../components/ui';
 import { applyTheme } from '../theme';
 import type { PublicInstitution } from '../types';
 
@@ -44,27 +44,21 @@ export default function LoginPage() {
     api<PublicInstitution[]>('/institutions/public', { skipTenant: true })
       .then((rows) => {
         setInstitutions(rows);
-        const chi = rows.find((r) => r.slug === 'chi');
-        if (chi) {
-          setSlug(chi.slug);
-          applyTheme(chi.theme);
+        const initial = rows.find((r) => r.slug === 'chi') || rows[0];
+        if (initial) {
+          setSlug(initial.slug);
+          applyTheme(initial.theme);
         }
       })
       .catch(() => {});
   }, []);
-
-  const onSlugChange = (v: string) => {
-    setSlug(v);
-    const inst = institutions.find((i) => i.slug === v);
-    if (inst) applyTheme(inst.theme);
-  };
 
   const submit = async (e?: React.FormEvent, override?: { email: string; slug: string }) => {
     e?.preventDefault();
     setError('');
     setLoading(true);
     try {
-      await login(override?.email || email, password, override?.slug || slug || undefined);
+      await login(override?.email || email, password, (override ? override.slug : slug) || undefined);
       navigate('/app/dashboard', { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول');
@@ -115,30 +109,7 @@ export default function LoginPage() {
           </p>
 
           <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
-            <Field label="المؤسسة">
-              <div className="relative">
-                <GraduationCap
-                  size={17}
-                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50"
-                  aria-hidden
-                />
-                <Select
-                  value={slug}
-                  onChange={(e) => onSlugChange(e.target.value)}
-                  className="pe-10"
-                  aria-label="المؤسسة"
-                >
-                  <option value="">— حساب إدارة المنصة —</option>
-                  {institutions.map((i) => (
-                    <option key={i.slug} value={i.slug}>
-                      {i.nameAr}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </Field>
-
-            <Field label="البريد الإلكتروني">
+                        <Field label="البريد الإلكتروني">
               <div className="relative">
                 <Mail
                   size={17}

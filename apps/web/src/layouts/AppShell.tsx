@@ -141,9 +141,7 @@ export default function AppShell() {
     <div className="flex h-full flex-col">
       {/* Brand */}
       <div className="flex items-center gap-3 px-5 pb-4 pt-5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-accent text-lg font-extrabold text-ink" dir="ltr" aria-hidden>
-          C
-        </span>
+        <img src="/logo.png" alt="" className="h-11 w-11 shrink-0 object-contain" aria-hidden />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-bold leading-5 text-white">{brandTitle}</p>
           <p className="truncate text-[11px] leading-4 text-white/60">{brandSubtitle}</p>
