@@ -170,6 +170,10 @@ export interface CourseEnrollmentStat {
   unitName?: string;
   accentColor: string;
   enrolledCount: number;
+  teacherName: string;
+  pendingCount: number;
+  assignmentsCount: number;
+  nextDueAt: number | null;
 }
 
 export interface DashboardGrade extends Submission {
@@ -180,6 +184,7 @@ export interface DashboardGrade extends Submission {
 
 export interface DashboardSubmission extends Submission {
   assignmentTitle: string;
+  courseTitle: string;
   studentName: string;
 }
 

@@ -130,6 +130,25 @@ dashboardRouter.get('/stats', async (req, res) => {
   }
 
   const now = Date.now();
+
+  const courseTitleByAssignment = new Map<number, string>();
+  const pendingByCourse = new Map<number, number>();
+  const assignmentsByCourse = new Map<number, number>();
+  const nextDueByCourse = new Map<number, number>();
+  for (const a of myAssignments) {
+    courseTitleByAssignment.set(a.id, courseById.get(a.courseId)?.titleAr || '');
+    assignmentsByCourse.set(a.courseId, (assignmentsByCourse.get(a.courseId) || 0) + 1);
+    if (a.dueAt >= now) {
+      const cur = nextDueByCourse.get(a.courseId);
+      if (!cur || a.dueAt < cur) nextDueByCourse.set(a.courseId, a.dueAt);
+    }
+  }
+  for (const s of mySubs) {
+    if (s.status !== 'submitted') continue;
+    const a = assignmentById.get(s.assignmentId);
+    if (a) pendingByCourse.set(a.courseId, (pendingByCourse.get(a.courseId) || 0) + 1);
+  }
+
   const base: Record<string, unknown> = {
     role,
     institute: serializeInstitute(inst),
@@ -155,6 +174,7 @@ dashboardRouter.get('/stats', async (req, res) => {
         courseTitle: courseById.get(a.courseId)?.titleAr || '',
         accentColor: courseById.get(a.courseId)?.accentColor || '',
         submissionsCount: subsByAssignment.get(a.id) || 0,
+        enrolledCount: courseById.get(a.courseId)?.enrolledCount || 0,
       })),
     recentSubmissions: [...mySubs]
       .sort((a, b) => b.submittedAt - a.submittedAt)
@@ -162,6 +182,7 @@ dashboardRouter.get('/stats', async (req, res) => {
       .map((s) => ({
         ...s,
         assignmentTitle: assignmentById.get(s.assignmentId)?.titleAr || '',
+        courseTitle: courseTitleByAssignment.get(s.assignmentId) || '',
         studentName: userMap.get(s.studentId)?.fullName || '',
       })),
     enrollmentsPerCourse: myCourses.map((c) => ({
@@ -171,6 +192,10 @@ dashboardRouter.get('/stats', async (req, res) => {
       unitName: c.unitName,
       accentColor: c.accentColor || '#7a1b3d',
       enrolledCount: c.enrolledCount,
+      teacherName: c.teacherName || '',
+      pendingCount: pendingByCourse.get(c.id) || 0,
+      assignmentsCount: assignmentsByCourse.get(c.id) || 0,
+      nextDueAt: nextDueByCourse.get(c.id) || null,
     })),
     courses: myCourses.slice(0, 8),
   };
