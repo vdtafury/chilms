@@ -136,6 +136,8 @@ export default function ReaderPage() {
         segments.push(
           <mark
             key={h.id}
+            role="button"
+            tabIndex={0}
             className="cursor-pointer rounded-[3px] px-[1px] transition hover:brightness-95"
             style={{ backgroundColor: h.color, color: '#1f1a1c' }}
             title={h.note || 'تظليل — اضغط على الملاحظة في اللوحة الجانبية'}
@@ -143,6 +145,14 @@ export default function ReaderPage() {
               setPanelTab('highlights');
               setNoteFor(h);
               setNoteText(h.note || '');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setPanelTab('highlights');
+                setNoteFor(h);
+                setNoteText(h.note || '');
+              }
             }}
           >
             {text.slice(start, end)}

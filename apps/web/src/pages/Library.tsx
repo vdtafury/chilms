@@ -81,7 +81,7 @@ export default function LibraryPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="المكتبة والكتب"
-        subtitle="كتب ومراجع المؤسسة — اقرأها في القارئ التفاعلي مع التظليل والملاحظات"
+        subtitle="كتب ومراجع المعهد — اقرأها في القارئ التفاعلي مع التظليل والملاحظات"
         actions={
           canAdd && (
             <Button onClick={() => setOpen(true)}>
@@ -100,7 +100,7 @@ export default function LibraryPage() {
         <EmptyState
           icon={<Library size={28} />}
           title="لا توجد كتب مطابقة"
-          desc={canAdd ? 'أضف أول كتاب للمؤسسة مع فصوله، وسيظهر للطلاب فوراً في المكتبة.' : 'ستظهر كتب المؤسسة هنا فور إضافتها.'}
+          desc={canAdd ? 'أضف أول كتاب للمعهد مع فصوله، وسيظهر للطلاب فوراً في المكتبة.' : 'ستظهر كتب المعهد هنا فور إضافتها.'}
           action={canAdd ? <Button onClick={() => setOpen(true)}><Plus size={16} /> إضافة كتاب</Button> : undefined}
         />
       ) : (
@@ -222,5 +222,3 @@ export default function LibraryPage() {
     </div>
   );
 }
-
-/** Darken/lighten a hex color by amount (-100..100). */

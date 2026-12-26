@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth/AuthContext';
-import { Button, Field, Input } from '../components/ui';
+import { Button, Card, Field, Input } from '../components/ui';
 import { applyTheme } from '../theme';
 import type { Institute } from '../types';
 
@@ -21,6 +21,8 @@ const DEMO_ACCOUNTS: Array<{ label: string; email: string; hint: string }> = [
   { label: 'طالب', email: 'omar@chi.edu', hint: 'Student — عمر حسان' },
   { label: 'ولي أمر', email: 'parent@chi.edu', hint: 'Parent — هاني حسان' },
 ];
+
+const SHOW_DEMO_LOGIN = import.meta.env.VITE_DISABLE_DEMO_LOGIN !== 'true';
 
 export default function LoginPage() {
   const { user, login } = useAuth();
@@ -68,9 +70,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface px-4 py-10 dark:bg-surface-dark">
-      <div className="w-full max-w-[400px]">
-        <div className="rounded-xl border border-ink/10 bg-white p-6 sm:p-8 dark:border-white/10 dark:bg-white/[0.04]">
+    <div className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-[420px]">
+        <Card className="p-6 sm:p-8">
           {/* Logo */}
           <div className="mb-5 flex justify-center">
             {logoOk ? (
@@ -99,17 +101,17 @@ export default function LoginPage() {
           </p>
 
           <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-4">
-                        <Field label="البريد الإلكتروني">
+            <Field label="البريد الإلكتروني">
               <div className="relative">
                 <Mail
                   size={17}
-                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary/50 dark:text-accent/70"
                   aria-hidden
                 />
                 <Input
                   type="email"
                   dir="ltr"
-                  className="pe-10 text-left"
+                  className="pl-10 text-left"
                   placeholder="name@chi.edu.eg"
                   autoComplete="email"
                   value={email}
@@ -123,13 +125,13 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock
                   size={17}
-                  className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-primary/50"
+                  className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-primary/50 dark:text-accent/70"
                   aria-hidden
                 />
                 <Input
                   type={showPass ? 'text' : 'password'}
                   dir="ltr"
-                  className="pe-10 ps-11 text-left"
+                  className="pl-10 pr-11 text-left"
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -138,7 +140,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPass((s) => !s)}
-                  className="absolute left-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink/45 transition-colors hover:text-primary"
+                  className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-ink/45 transition-colors hover:text-primary dark:text-white/50 dark:hover:text-accent"
                   aria-label={showPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 >
                   {showPass ? <EyeOff size={17} /> : <Eye size={17} />}
@@ -160,30 +162,32 @@ export default function LoginPage() {
             </Button>
           </form>
 
-          {/* Demo quick access */}
-          <div className="mt-6 border-t border-ink/10 pt-5 dark:border-white/10">
-            <p className="text-center text-[13px] font-semibold text-ink/60 dark:text-white/60">
-              دخول تجريبي سريع — كلمة المرور:{' '}
-              <span className="num text-primary dark:text-accent" dir="ltr">
-                demo1234
-              </span>
-            </p>
-            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.label}
-                  type="button"
-                  onClick={() => void quickLogin(acc)}
-                  disabled={loading}
-                  className="min-h-[36px] rounded-full bg-primary/[0.07] px-3.5 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/15 transition hover:bg-primary hover:text-white disabled:opacity-50 dark:bg-white/10 dark:text-accent dark:ring-white/15"
-                  title={acc.hint}
-                >
-                  {acc.label}
-                </button>
-              ))}
+          {/* Demo quick access (disable in production via VITE_DISABLE_DEMO_LOGIN=true) */}
+          {SHOW_DEMO_LOGIN && (
+            <div className="mt-6 border-t border-ink/10 pt-5 dark:border-white/10">
+              <p className="text-center text-[13px] font-semibold text-ink/60 dark:text-white/60">
+                دخول تجريبي سريع — كلمة المرور:{' '}
+                <span className="num text-primary dark:text-accent" dir="ltr">
+                  demo1234
+                </span>
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <button
+                    key={acc.label}
+                    type="button"
+                    onClick={() => void quickLogin(acc)}
+                    disabled={loading}
+                    className="min-h-[36px] rounded-full bg-primary/[0.08] px-3.5 py-1.5 text-xs font-semibold text-primary ring-1 ring-primary/15 transition hover:bg-primary hover:text-white disabled:opacity-50 dark:bg-white/10 dark:text-accent dark:ring-white/15"
+                    title={acc.hint}
+                  >
+                    {acc.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-        </div>
+          )}
+        </Card>
 
         <p className="mt-4 text-center text-xs text-ink/45 dark:text-white/45">
           {institute ? institute.nameAr : 'نظام إدارة التعلم'} — جميع الحقوق محفوظة ©{' '}

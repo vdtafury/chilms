@@ -60,11 +60,16 @@ export default function DashboardPage() {
   return <AdminHome data={data} name={user?.fullName || ''} />;
 }
 
+function timeGreeting() {
+  const hour = new Date().getHours();
+  return hour >= 5 && hour < 12 ? 'صباح الخير' : 'مساء الخير';
+}
+
 /* ---------------- Admin / Manager ---------------- */
 
 function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
   const inst = data.institute;
-  const enrollments: DashboardStats[] = data.enrollmentsPerCourse || [];
+  const enrollments = data.enrollmentsPerCourse || [];
   const maxEnroll = Math.max(1, ...enrollments.map((e) => e.enrolledCount || 0));
   const isNew =
     (data.usersTotal || 0) <= 2 && (data.coursesTotal || 0) === 0;
@@ -72,19 +77,21 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
   return (
     <div className="animate-fade-up">
       {/* Welcome banner */}
-      <div className="mb-6 rounded-xl border border-ink/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-white/[0.04]">
-        <p className="text-[13px] font-semibold text-primary dark:text-accent">{INSTITUTE_TYPE_LABELS[inst?.type] || ''}</p>
+      <Card className="mb-6 p-5 sm:p-6">
+        <p className="text-[13px] font-semibold text-primary dark:text-accent">
+          {inst?.type ? INSTITUTE_TYPE_LABELS[inst.type] || 'معهد عالٍ' : ''}
+        </p>
         <h1 className="mt-1.5 text-xl font-bold text-ink sm:text-2xl dark:text-white">
           أهلاً {name.replace(/^(د\.|د |م\.)\s*/, '')}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-7 text-ink/65 dark:text-white/65">
-          {inst?.nameAr} — الطلاب والمدرسون والكورسات والواجبات قيد المتابعة في مكان واحد.
+          {inst?.nameAr} — الطلاب وأعضاء هيئة التدريس والكورسات والواجبات قيد المتابعة في مكان واحد.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link to="/app/users"><Button><Users size={16} /> إدارة المستخدمين</Button></Link>
           <Link to="/app/structure"><Button variant="outline"><GraduationCap size={16} /> الهيكل الأكاديمي</Button></Link>
         </div>
-      </div>
+      </Card>
 
       {isNew && (
         <Card className="mb-6 border-accent/40 bg-amber-50 p-5 dark:bg-amber-500/10">
@@ -99,7 +106,7 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<Users size={20} />} label="الطلاب" value={num(data.studentsTotal)} hint={`${num(data.usersTotal)} مستخدم إجمالاً`} />
         <StatCard icon={<GraduationCap size={20} />} label="المدرسون والمعيدون" value={num(data.teachersTotal)} color="#065f46" />
         <StatCard icon={<BookOpen size={20} />} label="الكورسات" value={num(data.coursesTotal)} hint={`${num(data.booksTotal)} كتاب في المكتبة`} color="#b45309" />
@@ -133,7 +140,7 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
             <Clock size={18} className="text-accent" /> أقرب الاستحقاقات
           </h2>
           <div className="space-y-2">
-            {(data.upcomingAssignments || []).map((a: DashboardStats) => (
+            {(data.upcomingAssignments || []).map((a) => (
               <Link key={a.id} to="/app/assignments" className="flex items-center gap-3 rounded-xl bg-primary/[0.04] px-3.5 py-2.5 transition hover:bg-primary/[0.08] dark:bg-white/[0.04]">
                 <span className="h-8 w-1.5 rounded-full" style={{ backgroundColor: a.accentColor || '#7a1b3d' }} />
                 <span className="min-w-0 flex-1">
@@ -152,7 +159,7 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
             <ClipboardList size={18} className="text-primary dark:text-accent" /> أحدث التسليمات
           </h2>
           <div className="space-y-3">
-            {(data.recentSubmissions || []).map((s: DashboardStats) => (
+            {(data.recentSubmissions || []).map((s) => (
               <div key={s.id} className="flex items-start gap-3">
                 <Avatar name={s.studentName || '؟'} size={36} />
                 <div className="min-w-0 flex-1">
@@ -181,18 +188,18 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
 /* ---------------- Teacher / TA ---------------- */
 
 function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
-  const courses: DashboardStats[] = data.courses || [];
+  const courses = data.courses || [];
   return (
     <div className="animate-fade-up">
       <PageHeader
         title={`أهلاً، ${name}`}
         subtitle="كورساتك ومهام التصحيح المعلقة في لمحة واحدة"
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(data.coursesTotal)} />
         <StatCard icon={<FileCheck2 size={20} />} label="بانتظار التصحيح" value={num(data.pendingGrading)} hint="تسليمات جديدة" color="#b45309" />
         <StatCard icon={<CheckCircle2 size={20} />} label="تم تصحيحها" value={num(data.gradedCount)} color="#065f46" />
-        <StatCard icon={<BookOpen size={20} />} label="كتب بالمكتبة" value={num(data.booksTotal)} hint="محتوى المؤسسة" color="#1e40af" />
+        <StatCard icon={<BookOpen size={20} />} label="كتب بالمكتبة" value={num(data.booksTotal)} hint="مكتبة المعهد" color="#1e40af" />
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
@@ -208,7 +215,7 @@ function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
                   <span className="block truncate text-sm font-bold text-ink dark:text-white">{c.titleAr}</span>
                   <span className="num text-xs text-ink/50 dark:text-white/50" dir="ltr">{c.code}</span>
                 </span>
-                <Badge color="#7a1b3d">{num(c.enrolledCount)} طالب</Badge>
+                <Badge color="#7a1b3d">{num(c.enrolledCount ?? 0)} طالب</Badge>
               </Link>
             ))}
             {!courses.length && <p className="py-4 text-center text-sm text-ink/45">لم تُسند لك كورسات بعد.</p>}
@@ -218,7 +225,7 @@ function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
         <Card className="p-5">
           <h2 className="mb-4 font-extrabold text-ink dark:text-white">أحدث التسليمات</h2>
           <div className="space-y-3">
-            {(data.recentSubmissions || []).map((s: DashboardStats) => (
+            {(data.recentSubmissions || []).map((s) => (
               <div key={s.id} className="flex items-center gap-3">
                 <Avatar name={s.studentName || '؟'} size={38} />
                 <div className="min-w-0 flex-1">
@@ -242,10 +249,10 @@ function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
 /* ---------------- Student ---------------- */
 
 function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
-  const summary = data.studentSummary || {};
-  const pending: DashboardStats[] = data.pendingAssignments || [];
-  const grades: DashboardStats[] = data.recentGrades || [];
-  const courses: DashboardStats[] = data.courses || [];
+  const summary = data.studentSummary;
+  const pending = data.pendingAssignments || [];
+  const grades = data.recentGrades || [];
+  const courses = data.courses || [];
   const lastRead = (() => {
     try {
       return JSON.parse(localStorage.getItem('chilms_last_read') || 'null');
@@ -256,13 +263,13 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
 
   return (
     <div className="animate-fade-up">
-      <PageHeader title={`صباح الخير يا ${name.split(' ')[0]}`} subtitle="تابع كورساتك وواجباتك ودرجاتك من مكان واحد" />
+      <PageHeader title={`${timeGreeting()} يا ${name.split(' ')[0]}`} subtitle="تابع كورساتك وواجباتك ودرجاتك من مكان واحد" />
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(summary.coursesCount ?? courses.length)} />
-        <StatCard icon={<ClipboardList size={20} />} label="واجبات لم تُسلّم" value={num(summary.pendingCount)} hint={(summary.overdueCount || 0) > 0 ? `${num(summary.overdueCount)} منها متأخر` : 'كل شيء تحت السيطرة'} color={(summary.overdueCount || 0) > 0 ? '#dc2626' : '#b45309'} />
-        <StatCard icon={<Award size={20} />} label="المتوسط العام" value={summary.averagePercent ? `${summary.averagePercent}%` : '—'} hint={`${num(summary.gradedCount)} واجبات مُصححة`} color="#065f46" />
-        <StatCard icon={<CheckCircle2 size={20} />} label="تسليماتي" value={num(summary.submittedCount)} color="#1e40af" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(summary?.coursesCount ?? courses.length)} />
+        <StatCard icon={<ClipboardList size={20} />} label="واجبات لم تُسلّم" value={num(summary?.pendingCount ?? 0)} hint={(summary?.overdueCount || 0) > 0 ? `${num(summary?.overdueCount || 0)} منها متأخر` : 'كل شيء تحت السيطرة'} color={(summary?.overdueCount || 0) > 0 ? '#dc2626' : '#b45309'} />
+        <StatCard icon={<Award size={20} />} label="المتوسط العام" value={summary?.averagePercent ? `${summary.averagePercent}%` : '—'} hint={`${num(summary?.gradedCount ?? 0)} واجبات مُصححة`} color="#065f46" />
+        <StatCard icon={<CheckCircle2 size={20} />} label="تسليماتي" value={num(summary?.submittedCount ?? 0)} color="#1e40af" />
       </div>
 
       {lastRead && (
@@ -311,7 +318,7 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
           </h2>
           <div className="space-y-3">
             {grades.map((g) => {
-              const pct = g.maxScore ? Math.round((g.score / g.maxScore) * 100) : 0;
+              const pct = g.maxScore && g.score != null ? Math.round((g.score / g.maxScore) * 100) : 0;
               return (
                 <div key={g.id}>
                   <div className="mb-1 flex items-center justify-between text-[13px]">
@@ -336,7 +343,7 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
 /* ---------------- Parent ---------------- */
 
 function ParentHome({ data, name }: { data: DashboardStats; name: string }) {
-  const children: DashboardStats[] = data.children || [];
+  const children = data.children || [];
   return (
     <div className="animate-fade-up">
       <PageHeader title={`أهلاً ${name}`} subtitle="متابعة أكاديمية أبنائك: الدرجات والواجبات المعلقة" />

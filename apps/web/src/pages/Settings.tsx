@@ -26,7 +26,7 @@ import {
 import type { Institute } from '../types';
 
 const TOKEN_ROWS: Array<{ key: keyof InstituteTheme; labelAr: string; usage: string }> = [
-  { key: 'primary', labelAr: 'اللون الأساسي (Primary)', usage: 'الأزرار والروابط والسايدبار' },
+  { key: 'primary', labelAr: 'اللون الأساسي (Primary)', usage: 'الأزرار والروابط وشريط التنقل العلوي' },
   { key: 'primaryDark', labelAr: 'اللون الداكن (Primary Dark)', usage: 'التدرجات وحالة Hover' },
   { key: 'secondary', labelAr: 'الثانوي / المميز (Secondary)', usage: 'الأزرار البارزة واللمسات الذهبية' },
   { key: 'surfaceLight', labelAr: 'خلفية الصفحات الفاتحة', usage: 'الخلفية العامة للوضع النهاري' },

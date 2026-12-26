@@ -152,5 +152,55 @@ export interface AppNotification {
   createdAt: number;
 }
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-export type DashboardStats = Record<string, any>;
+export interface StudentSummary {
+  student: User;
+  coursesCount: number;
+  assignmentsTotal: number;
+  submittedCount: number;
+  gradedCount: number;
+  pendingCount: number;
+  overdueCount: number;
+  averagePercent: number;
+}
+
+export interface CourseEnrollmentStat {
+  courseId: number;
+  titleAr: string;
+  code: string;
+  unitName?: string;
+  accentColor: string;
+  enrolledCount: number;
+}
+
+export interface DashboardGrade extends Submission {
+  assignmentTitle: string;
+  maxScore: number;
+  courseTitle: string;
+}
+
+export interface DashboardSubmission extends Submission {
+  assignmentTitle: string;
+  studentName: string;
+}
+
+export interface DashboardStats {
+  role: Role;
+  institute: Institute | null;
+  usersTotal: number;
+  usersByRole: Record<string, number>;
+  studentsTotal: number;
+  teachersTotal: number;
+  coursesTotal: number;
+  booksTotal: number;
+  pendingGrading: number;
+  gradedCount: number;
+  submissionsTotal: number;
+  upcomingAssignments: Assignment[];
+  recentSubmissions: DashboardSubmission[];
+  enrollmentsPerCourse: CourseEnrollmentStat[];
+  courses: Course[];
+  studentSummary?: StudentSummary | null;
+  pendingAssignments?: Assignment[];
+  recentGrades?: DashboardGrade[];
+  children?: StudentSummary[];
+}

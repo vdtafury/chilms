@@ -97,9 +97,15 @@ export function dueLabel(dueAt: number) {
   const days = Math.floor(abs / 86400000);
   const hours = Math.floor((abs % 86400000) / 3600000);
   const prefix = diff >= 0 ? 'متبقي' : 'متأخر';
-  if (days >= 1) return `${prefix} ${days} ${days === 1 ? 'يوم' : 'يوم'}`;
-  if (hours >= 1) return `${prefix} ${hours} ساعة`;
-  return diff >= 0 ? 'بيستلم خلال ساعة' : 'الموعد فات للتو';
+  if (days >= 1) {
+    const unit = days === 1 ? 'يوم' : days === 2 ? 'يومان' : days <= 10 ? 'أيام' : 'يوماً';
+    return days === 2 ? `${prefix} ${unit}` : `${prefix} ${days} ${unit}`;
+  }
+  if (hours >= 1) {
+    const unit = hours === 1 ? 'ساعة' : hours === 2 ? 'ساعتان' : hours <= 10 ? 'ساعات' : 'ساعة';
+    return hours === 2 ? `${prefix} ${unit}` : `${prefix} ${hours} ${unit}`;
+  }
+  return diff >= 0 ? 'يُسلّم خلال ساعة' : 'الموعد فات للتو';
 }
 
 export const num = (n: number) => new Intl.NumberFormat('en-US').format(n);

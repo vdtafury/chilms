@@ -60,7 +60,7 @@ export default function AssignmentsPage() {
     [user?.role],
   );
 
-  const [tab, setTab] = useState<'assignments' | 'inbox' | 'submitted'>(isStudent ? 'assignments' : 'assignments');
+  const [tab, setTab] = useState<'assignments' | 'inbox' | 'submitted'>('assignments');
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
@@ -463,9 +463,21 @@ export default function AssignmentsPage() {
                     </p>
                   )}
                   {s.fileName && (
-                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary/[0.06] px-2.5 py-1 text-xs font-bold text-primary dark:bg-white/[0.06] dark:text-accent" dir="ltr">
-                      <Paperclip size={13} /> {s.fileName}
-                    </p>
+                    /^https?:\/\//i.test(s.fileName.trim()) ? (
+                      <a
+                        href={s.fileName.trim()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary/[0.08] px-2.5 py-1 text-xs font-bold text-primary underline-offset-2 hover:underline dark:bg-white/[0.08] dark:text-accent"
+                        dir="ltr"
+                      >
+                        <Paperclip size={13} /> {s.fileName.trim()}
+                      </a>
+                    ) : (
+                      <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-primary/[0.06] px-2.5 py-1 text-xs font-bold text-primary dark:bg-white/[0.06] dark:text-accent" dir="ltr">
+                        <Paperclip size={13} /> {s.fileName}
+                      </p>
+                    )
                   )}
                   <div className="mt-3 grid gap-2 sm:grid-cols-[130px_1fr_auto]">
                     <Input
