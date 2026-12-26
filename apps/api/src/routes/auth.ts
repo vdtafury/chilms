@@ -42,11 +42,11 @@ authRouter.post('/login', async (req, res) => {
   if (user.status !== 'active') return res.status(403).json({ error: 'الحساب موقوف' });
 
   const authUser = toAuthUser(user);
-  return res.json({ token: signToken(authUser), user: publicUser(user), institution: getInstitution(user.institutionId) });
+  return res.json({ token: signToken(authUser), user: publicUser(user), institution: await getInstitution(user.institutionId) });
 });
 
 authRouter.get('/me', authMw, async (req, res) => {
   const user = (await db.select().from(users).where(eq(users.id, req.user!.id)).limit(1))[0];
   if (!user) return res.status(404).json({ error: 'المستخدم غير موجود' });
-  res.json({ user: publicUser(user), institution: getInstitution(user.institutionId) });
+  res.json({ user: publicUser(user), institution: await getInstitution(user.institutionId) });
 });
