@@ -1,17 +1,12 @@
 import {
+  AlertTriangle,
   ArrowLeft,
-  Award,
   BookOpen,
   CheckCircle2,
-  ClipboardList,
-  Clock,
-  FileCheck2,
-  GraduationCap,
   Sparkles,
-  TrendingUp,
   Users,
 } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, dueLabel, fmtDateTime, num } from '../api';
 import { useAuth } from '../auth/AuthContext';
@@ -21,23 +16,24 @@ import {
   Button,
   Card,
   EmptyState,
-  INSTITUTE_TYPE_LABELS,
   LoadingCenter,
   PageHeader,
-  ProgressBar,
-  StatCard,
   useAsync,
 } from '../components/ui';
-import type { DashboardStats } from '../types';
+import type { CourseEnrollmentStat, DashboardStats } from '../types';
 
-const CHART_COLORS = ['#7a1b3d', '#f48e06', '#00c451', '#d80089', '#eab830', '#1e40af', '#059669'];
+/**
+ * Role homes are operational worklists, not stat showcases.
+ * Each role gets the structure its decisions require:
+ *  - Admin/Manager: exceptions first, then a course operations table + deadlines.
+ *  - Teacher/TA: grading queue first, then their courses.
+ *  - Student: due/overdue assignments first, then grades + continue reading.
+ *  - Parent: per-child status rows (pending/overdue/average).
+ */
 
 export default function DashboardPage() {
   const { user, institute } = useAuth();
-  const { data, loading, error } = useAsync<DashboardStats>(
-    () => api('/dashboard/stats'),
-    [user?.role],
-  );
+  const { data, loading, error } = useAsync<DashboardStats>(() => api('/dashboard/stats'), [user?.role]);
 
   useEffect(() => {
     document.title = institute ? `${institute.nameAr} | الرئيسية` : 'الرئيسية | CHILMS';
@@ -54,131 +50,220 @@ export default function DashboardPage() {
     );
   }
 
-  if (user?.role === 'STUDENT') return <StudentHome data={data} name={user.fullName} />;
-  if (user?.role === 'PARENT') return <ParentHome data={data} name={user.fullName} />;
-  if (user?.role === 'TEACHER' || user?.role === 'TEACHING_ASSISTANT') return <TeacherHome data={data} name={user.fullName} />;
-  return <AdminHome data={data} name={user?.fullName || ''} />;
+  if (user?.role === 'STUDENT') return <StudentHome data={data} />;
+  if (user?.role === 'PARENT') return <ParentHome data={data} />;
+  if (user?.role === 'TEACHER' || user?.role === 'TEACHING_ASSISTANT') return <TeacherHome data={data} />;
+  return <AdminHome data={data} />;
 }
 
-function timeGreeting() {
-  const hour = new Date().getHours();
-  return hour >= 5 && hour < 12 ? 'صباح الخير' : 'مساء الخير';
+/* ---------------- shared bits ---------------- */
+
+function SectionTitleRow({ children, action }: { children: ReactNode; action?: ReactNode }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="text-[15px] font-bold text-ink dark:text-white">{children}</h2>
+      {action}
+    </div>
+  );
+}
+
+function SectionLink({ to, children }: { to: string; children: ReactNode }) {
+  return (
+    <Link
+      to={to}
+      className="inline-flex shrink-0 items-center gap-1 text-[13px] font-bold text-primary hover:underline dark:text-accent"
+    >
+      {children} <ArrowLeft size={15} />
+    </Link>
+  );
+}
+
+/** Dense per-course operations table driven by `enrollmentsPerCourse`. */
+function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; showTeacher: boolean }) {
+  if (!rows.length) {
+    return <p className="py-4 text-center text-sm text-ink/45 dark:text-white/45">لا توجد كورسات بعد.</p>;
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[640px] text-sm">
+        <thead>
+          <tr className="border-b border-ink/10 text-xs text-ink/50 dark:border-white/10 dark:text-white/50">
+            <th className="py-2 pe-3 text-start font-semibold">الكورس</th>
+            {showTeacher && <th className="px-3 py-2 text-start font-semibold">المدرّس</th>}
+            <th className="px-3 py-2 text-start font-semibold">مسجّلون</th>
+            <th className="px-3 py-2 text-start font-semibold">واجبات</th>
+            <th className="px-3 py-2 text-start font-semibold">بانتظار التصحيح</th>
+            <th className="py-2 ps-3 text-start font-semibold">أقرب استحقاق</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => (
+            <tr key={c.courseId} className="border-b border-ink/[0.06] last:border-0 dark:border-white/[0.06]">
+              <td className="py-2.5 pe-3">
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className="h-7 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: c.accentColor || '#7a1b3d' }}
+                    aria-hidden
+                  />
+                  <span className="min-w-0">
+                    <Link
+                      to="/app/courses"
+                      className="block truncate font-bold text-ink transition-colors hover:text-primary dark:text-white dark:hover:text-accent"
+                    >
+                      {c.titleAr}
+                    </Link>
+                    <span className="text-[11px] text-ink/50 dark:text-white/50">
+                      <span className="num" dir="ltr">{c.code}</span>
+                      {c.unitName ? ` · ${c.unitName}` : ''}
+                    </span>
+                  </span>
+                </span>
+              </td>
+              {showTeacher && (
+                <td className="px-3 py-2.5">
+                  {c.teacherName ? (
+                    <span className="text-ink/75 dark:text-white/75">{c.teacherName}</span>
+                  ) : (
+                    <span className="font-semibold text-red-600 dark:text-red-400">غير مُسند</span>
+                  )}
+                </td>
+              )}
+              <td className="num px-3 py-2.5 font-semibold text-ink/80 dark:text-white/80">{num(c.enrolledCount || 0)}</td>
+              <td className="num px-3 py-2.5 text-ink/80 dark:text-white/80">{num(c.assignmentsCount || 0)}</td>
+              <td className="px-3 py-2.5">
+                {(c.pendingCount || 0) > 0 ? (
+                  <span className="num font-bold text-red-600 dark:text-red-400">{num(c.pendingCount)}</span>
+                ) : (
+                  <span className="num text-ink/40 dark:text-white/40">—</span>
+                )}
+              </td>
+              <td className="py-2.5 ps-3 text-ink/70 dark:text-white/70">
+                {c.nextDueAt ? dueLabel(c.nextDueAt) : <span className="text-ink/40 dark:text-white/40">—</span>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 /* ---------------- Admin / Manager ---------------- */
 
-function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
+function AdminHome({ data }: { data: DashboardStats }) {
   const inst = data.institute;
-  const enrollments = data.enrollmentsPerCourse || [];
-  const maxEnroll = Math.max(1, ...enrollments.map((e) => e.enrolledCount || 0));
-  const isNew =
-    (data.usersTotal || 0) <= 2 && (data.coursesTotal || 0) === 0;
+  const courses = data.enrollmentsPerCourse || [];
+  const isNew = (data.usersTotal || 0) <= 2 && (data.coursesTotal || 0) === 0;
+
+  const noTeacher = courses.filter((c) => !c.teacherName).length;
+  const emptyCourses = courses.filter((c) => !(c.enrolledCount > 0)).length;
+  const attention: Array<{ text: string; to: string }> = [];
+  if ((data.pendingGrading || 0) > 0) {
+    attention.push({ text: `${num(data.pendingGrading)} تسليمات بانتظار التصحيح`, to: '/app/assignments' });
+  }
+  if (noTeacher > 0) {
+    attention.push({ text: `${num(noTeacher)} كورسات بدون مدرّس مُسند`, to: '/app/courses' });
+  }
+  if (emptyCourses > 0) {
+    attention.push({ text: `${num(emptyCourses)} كورسات بلا مسجّلين`, to: '/app/courses' });
+  }
+
+  const setupSteps = [
+    { text: 'ابنِ الهيكل الأكاديمي (كليات وأقسام وفصول دراسية)', to: '/app/structure' },
+    { text: 'أضف المستخدمين: مدرسين ومعيدين وطلاباً وأولياء أمور', to: '/app/users' },
+    { text: 'أنشئ الكورسات وسجّل الطلاب، ثم ارفع الكتب وكلّف بالواجبات', to: '/app/courses' },
+  ];
 
   return (
     <div className="animate-fade-up">
-      {/* Welcome banner */}
-      <Card className="mb-6 p-5 sm:p-6">
-        <p className="text-[13px] font-semibold text-primary dark:text-accent">
-          {inst?.type ? INSTITUTE_TYPE_LABELS[inst.type] || 'معهد عالٍ' : ''}
-        </p>
-        <h1 className="mt-1.5 text-xl font-bold text-ink sm:text-2xl dark:text-white">
-          أهلاً {name.replace(/^(د\.|د |م\.)\s*/, '')}
-        </h1>
-        <p className="mt-1.5 max-w-2xl text-sm leading-7 text-ink/65 dark:text-white/65">
-          {inst?.nameAr} — الطلاب وأعضاء هيئة التدريس والكورسات والواجبات قيد المتابعة في مكان واحد.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link to="/app/users"><Button><Users size={16} /> إدارة المستخدمين</Button></Link>
-          <Link to="/app/structure"><Button variant="outline"><GraduationCap size={16} /> الهيكل الأكاديمي</Button></Link>
-        </div>
-      </Card>
+      <PageHeader
+        title="نظرة تشغيلية"
+        subtitle={`${inst?.nameAr || ''} — ${num(data.studentsTotal)} طالباً · ${num(data.teachersTotal)} مدرسين ومعيدين · ${num(data.coursesTotal)} كورسات · ${num(data.booksTotal)} كتاباً في المكتبة`}
+      />
 
       {isNew && (
-        <Card className="mb-6 border-accent/40 bg-amber-50 p-5 dark:bg-amber-500/10">
-          <h2 className="flex items-center gap-2 font-bold text-amber-800 dark:text-amber-200">
-            <Sparkles size={18} /> خطوات إعداد مؤسستك
-          </h2>
-          <ol className="mt-3 list-decimal space-y-1.5 pe-5 text-sm leading-6 text-amber-900/80 dark:text-amber-100/80">
-            <li>ابنِ <b>الهيكل الأكاديمي</b> المناسب لنوع مؤسستك من صفحة «الهيكل الأكاديمي».</li>
-            <li>أضف <b>المستخدمين</b> (مدرسون، طلاب، معيدون…).</li>
-            <li>أنشئ <b>الكورسات</b> وسجّل الطلاب، ثم ارفع الكتب والواجبات من المكتبة.</li>
-          </ol>
+        <Card className="mb-6 p-5">
+          <SectionTitleRow>خطوات بدء التشغيل</SectionTitleRow>
+          <div>
+            {setupSteps.map((s, i) => (
+              <Link
+                key={s.to}
+                to={s.to}
+                className="group flex items-center gap-3 border-t border-ink/[0.06] py-3 first:border-t-0 dark:border-white/[0.06]"
+              >
+                <span className="num flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary dark:bg-accent/15 dark:text-accent">
+                  {num(i + 1)}
+                </span>
+                <span className="flex-1 text-sm font-semibold text-ink/85 transition-colors group-hover:text-primary dark:text-white/85 dark:group-hover:text-accent">
+                  {s.text}
+                </span>
+                <ArrowLeft size={16} className="text-ink/35 transition-colors group-hover:text-primary dark:text-white/35 dark:group-hover:text-accent" />
+              </Link>
+            ))}
+          </div>
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<Users size={20} />} label="الطلاب" value={num(data.studentsTotal)} hint={`${num(data.usersTotal)} مستخدم إجمالاً`} />
-        <StatCard icon={<GraduationCap size={20} />} label="المدرسون والمعيدون" value={num(data.teachersTotal)} color="#065f46" />
-        <StatCard icon={<BookOpen size={20} />} label="الكورسات" value={num(data.coursesTotal)} hint={`${num(data.booksTotal)} كتاب في المكتبة`} color="#b45309" />
-        <StatCard icon={<FileCheck2 size={20} />} label="بانتظار التصحيح" value={num(data.pendingGrading)} hint={`${num(data.gradedCount)} تم تصحيحها`} color="#1e40af" />
-      </div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-5">
-        <Card className="p-5 lg:col-span-3">
-          <h2 className="mb-4 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <TrendingUp size={18} className="text-primary dark:text-accent" /> التسجيلات حسب الكورس
+      {attention.length > 0 && (
+        <Card className="mb-6 p-5">
+          <h2 className="mb-1 flex items-center gap-2 text-[15px] font-bold text-ink dark:text-white">
+            <AlertTriangle size={17} className="text-amber-600 dark:text-amber-400" /> يحتاج متابعة
           </h2>
-          <div className="space-y-3.5">
-            {enrollments.map((c, i) => (
-              <div key={c.courseId}>
-                <div className="mb-1.5 flex items-center justify-between gap-3 text-[13px]">
-                  <span className="flex items-center gap-2 font-semibold text-ink/80 dark:text-white/80">
-                    <span className="num rounded-md px-1.5 py-0.5 text-[11px] font-bold text-white" style={{ backgroundColor: c.accentColor || CHART_COLORS[i % CHART_COLORS.length] }} dir="ltr">
-                      {c.code || '—'}
-                    </span>
-                    <span className="truncate">{c.titleAr}</span>
-                  </span>
-                  <span className="num font-bold text-ink/60 dark:text-white/60">{num(c.enrolledCount)} طالب</span>
-                </div>
-                <ProgressBar value={(c.enrolledCount / maxEnroll) * 100} color={c.accentColor || CHART_COLORS[i % CHART_COLORS.length]} />
-              </div>
-            ))}
-            {!enrollments.length && <p className="py-6 text-center text-sm text-ink/45">لا توجد كورسات بعد — أنشئ أول كورس من صفحة الكورسات.</p>}
-          </div>
-
-          <h2 className="mb-3 mt-7 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <Clock size={18} className="text-accent" /> أقرب الاستحقاقات
-          </h2>
-          <div className="space-y-2">
-            {(data.upcomingAssignments || []).map((a) => (
-              <Link key={a.id} to="/app/assignments" className="flex items-center gap-3 rounded-xl bg-primary/[0.04] px-3.5 py-2.5 transition hover:bg-primary/[0.08] dark:bg-white/[0.04]">
-                <span className="h-8 w-1.5 rounded-full" style={{ backgroundColor: a.accentColor || '#7a1b3d' }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink dark:text-white">{a.titleAr}</span>
-                  <span className="text-xs text-ink/50 dark:text-white/50">{a.courseTitle}</span>
-                </span>
-                <Badge color={a.dueAt < Date.now() ? '#dc2626' : '#b45309'}>{dueLabel(a.dueAt)}</Badge>
+          <div>
+            {attention.map((it) => (
+              <Link
+                key={it.text}
+                to={it.to}
+                className="group flex items-center gap-2.5 border-t border-ink/[0.06] py-2.5 text-sm font-semibold text-ink/85 transition-colors hover:text-primary dark:border-white/[0.06] dark:text-white/85 dark:hover:text-accent"
+              >
+                <span className="flex-1">{it.text}</span>
+                <ArrowLeft size={16} className="text-ink/35 transition-colors group-hover:text-primary dark:text-white/35 dark:group-hover:text-accent" />
               </Link>
             ))}
-            {!(data.upcomingAssignments || []).length && <p className="text-sm text-ink/45">لا توجد واجبات قريبة.</p>}
           </div>
         </Card>
+      )}
 
+      <div className="grid gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
-          <h2 className="mb-4 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <ClipboardList size={18} className="text-primary dark:text-accent" /> أحدث التسليمات
-          </h2>
-          <div className="space-y-3">
-            {(data.recentSubmissions || []).map((s) => (
-              <div key={s.id} className="flex items-start gap-3">
-                <Avatar name={s.studentName || '؟'} size={36} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-ink dark:text-white">{s.studentName}</p>
-                  <p className="truncate text-xs text-ink/50 dark:text-white/50">{s.assignmentTitle} · {fmtDateTime(s.submittedAt)}</p>
-                </div>
-                {s.status === 'graded' ? (
-                  <Badge color="#059669">مُصحح {s.score ?? ''}</Badge>
-                ) : (
-                  <Badge color="#b45309">بانتظار التصحيح</Badge>
-                )}
-              </div>
-            ))}
-            {!(data.recentSubmissions || []).length && <p className="py-4 text-center text-sm text-ink/45">لا توجد تسليمات بعد.</p>}
-          </div>
+          <SectionTitleRow action={<SectionLink to="/app/courses">كل الكورسات</SectionLink>}>
+            حالة الكورسات
+          </SectionTitleRow>
+          <CourseOpsTable rows={courses} showTeacher />
+        </Card>
 
-          <Link to="/app/assignments" className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-bold text-primary hover:underline dark:text-accent">
-            الذهاب لصندوق التصحيح <ArrowLeft size={15} />
-          </Link>
+        <Card className="p-5">
+          <SectionTitleRow action={<SectionLink to="/app/assignments">الواجبات</SectionLink>}>
+            أقرب الاستحقاقات
+          </SectionTitleRow>
+          <div className="space-y-1">
+            {(data.upcomingAssignments || []).map((a) => (
+              <Link
+                key={a.id}
+                to="/app/assignments"
+                className="block rounded-lg px-2 py-2 transition-colors hover:bg-primary/[0.04] dark:hover:bg-white/[0.04]"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span
+                    className="h-8 w-1.5 shrink-0 rounded-full"
+                    style={{ backgroundColor: a.accentColor || '#7a1b3d' }}
+                    aria-hidden
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-ink dark:text-white">{a.titleAr}</span>
+                    <span className="block text-xs text-ink/50 dark:text-white/50">
+                      {a.courseTitle} · {num(a.submissionsCount || 0)} من {num(a.enrolledCount || 0)} سلّموا
+                    </span>
+                  </span>
+                  <Badge color={a.dueAt < Date.now() ? '#dc2626' : '#b45309'}>{dueLabel(a.dueAt)}</Badge>
+                </span>
+              </Link>
+            ))}
+            {!(data.upcomingAssignments || []).length && (
+              <p className="py-3 text-sm text-ink/45 dark:text-white/45">لا توجد واجبات قريبة الاستحقاق.</p>
+            )}
+          </div>
         </Card>
       </div>
     </div>
@@ -187,72 +272,64 @@ function AdminHome({ data, name }: { data: DashboardStats; name: string }) {
 
 /* ---------------- Teacher / TA ---------------- */
 
-function TeacherHome({ data, name }: { data: DashboardStats; name: string }) {
-  const courses = data.courses || [];
+function TeacherHome({ data }: { data: DashboardStats }) {
+  const pending = (data.recentSubmissions || []).filter((s) => s.status === 'submitted');
+  const courses = data.enrollmentsPerCourse || [];
+
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title={`أهلاً، ${name}`}
-        subtitle="كورساتك ومهام التصحيح المعلقة في لمحة واحدة"
+        title="صندوق التصحيح"
+        subtitle={`${num(data.coursesTotal)} كورسات · ${num(data.pendingGrading)} تسليمات بانتظار التصحيح · ${num(data.gradedCount)} تم تصحيحها`}
       />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(data.coursesTotal)} />
-        <StatCard icon={<FileCheck2 size={20} />} label="بانتظار التصحيح" value={num(data.pendingGrading)} hint="تسليمات جديدة" color="#b45309" />
-        <StatCard icon={<CheckCircle2 size={20} />} label="تم تصحيحها" value={num(data.gradedCount)} color="#065f46" />
-        <StatCard icon={<BookOpen size={20} />} label="كتب بالمكتبة" value={num(data.booksTotal)} hint="مكتبة المعهد" color="#1e40af" />
-      </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="mb-4 font-extrabold text-ink dark:text-white">كورساتي الحالية</h2>
-          <div className="space-y-3">
-            {courses.map((c) => (
-              <Link key={c.id} to="/app/courses" className="flex items-center gap-3 rounded-xl bg-primary/[0.04] px-3.5 py-3 transition hover:bg-primary/[0.08] dark:bg-white/[0.04]">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl text-white" style={{ backgroundColor: c.accentColor || '#7a1b3d' }}>
-                  <GraduationCap size={18} />
-                </span>
+      <Card className="mb-6 p-5">
+        <SectionTitleRow action={<SectionLink to="/app/assignments">صندوق التصحيح الكامل</SectionLink>}>
+          تسليمات بانتظار تصحيحك
+        </SectionTitleRow>
+        {pending.length ? (
+          <div className="divide-y divide-ink/[0.06] dark:divide-white/[0.06]">
+            {pending.map((s) => (
+              <Link
+                key={s.id}
+                to="/app/assignments"
+                className="group flex items-center gap-3 py-3 first:pt-1 last:pb-1"
+              >
+                <Avatar name={s.studentName || '؟'} size={38} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink dark:text-white">{c.titleAr}</span>
-                  <span className="num text-xs text-ink/50 dark:text-white/50" dir="ltr">{c.code}</span>
+                  <span className="block truncate text-sm font-bold text-ink transition-colors group-hover:text-primary dark:text-white dark:group-hover:text-accent">
+                    {s.studentName}
+                  </span>
+                  <span className="block truncate text-xs text-ink/50 dark:text-white/50">
+                    {s.assignmentTitle}
+                    {s.courseTitle ? ` · ${s.courseTitle}` : ''} · {fmtDateTime(s.submittedAt)}
+                  </span>
                 </span>
-                <Badge color="#7a1b3d">{num(c.enrolledCount ?? 0)} طالب</Badge>
+                <Badge color="#b45309">بانتظار التصحيح</Badge>
               </Link>
             ))}
-            {!courses.length && <p className="py-4 text-center text-sm text-ink/45">لم تُسند لك كورسات بعد.</p>}
           </div>
-        </Card>
+        ) : (
+          <p className="flex items-center gap-2 py-2 text-sm font-semibold text-success">
+            <CheckCircle2 size={17} /> لا توجد تسليمات معلّقة — كل شيء مُصحّح.
+          </p>
+        )}
+      </Card>
 
-        <Card className="p-5">
-          <h2 className="mb-4 font-extrabold text-ink dark:text-white">أحدث التسليمات</h2>
-          <div className="space-y-3">
-            {(data.recentSubmissions || []).map((s) => (
-              <div key={s.id} className="flex items-center gap-3">
-                <Avatar name={s.studentName || '؟'} size={38} />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-bold text-ink dark:text-white">{s.studentName}</p>
-                  <p className="truncate text-xs text-ink/50 dark:text-white/50">{s.assignmentTitle} · {fmtDateTime(s.submittedAt)}</p>
-                </div>
-                {s.status === 'graded' ? <Badge color="#059669">مُصحح</Badge> : <Badge color="#b45309">جديد</Badge>}
-              </div>
-            ))}
-            {!(data.recentSubmissions || []).length && <p className="py-4 text-center text-sm text-ink/45">لا توجد تسليمات حديثة.</p>}
-          </div>
-          <Link to="/app/assignments" className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-bold text-primary hover:underline dark:text-accent">
-            فتح صندوق التصحيح <ArrowLeft size={15} />
-          </Link>
-        </Card>
-      </div>
+      <Card className="p-5">
+        <SectionTitleRow action={<SectionLink to="/app/courses">كورساتي</SectionLink>}>حالة كورساتي</SectionTitleRow>
+        <CourseOpsTable rows={courses} showTeacher={false} />
+      </Card>
     </div>
   );
 }
 
 /* ---------------- Student ---------------- */
 
-function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
+function StudentHome({ data }: { data: DashboardStats }) {
   const summary = data.studentSummary;
-  const pending = data.pendingAssignments || [];
+  const pending = [...(data.pendingAssignments || [])].sort((a, b) => a.dueAt - b.dueAt);
   const grades = data.recentGrades || [];
-  const courses = data.courses || [];
   const lastRead = (() => {
     try {
       return JSON.parse(localStorage.getItem('chilms_last_read') || 'null');
@@ -261,26 +338,26 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
     }
   })();
 
+  const summaryBits = [
+    `${num(summary?.coursesCount || 0)} كورسات`,
+    `${num(summary?.pendingCount || 0)} واجبات معلّقة`,
+  ];
+  if ((summary?.overdueCount || 0) > 0) summaryBits.push(`${num(summary!.overdueCount)} متأخرة`);
+  if ((summary?.averagePercent || 0) > 0) summaryBits.push(`المتوسط ${summary!.averagePercent}%`);
+
   return (
     <div className="animate-fade-up">
-      <PageHeader title={`${timeGreeting()} يا ${name.split(' ')[0]}`} subtitle="تابع كورساتك وواجباتك ودرجاتك من مكان واحد" />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<GraduationCap size={20} />} label="كورساتي" value={num(summary?.coursesCount ?? courses.length)} />
-        <StatCard icon={<ClipboardList size={20} />} label="واجبات لم تُسلّم" value={num(summary?.pendingCount ?? 0)} hint={(summary?.overdueCount || 0) > 0 ? `${num(summary?.overdueCount || 0)} منها متأخر` : 'كل شيء تحت السيطرة'} color={(summary?.overdueCount || 0) > 0 ? '#dc2626' : '#b45309'} />
-        <StatCard icon={<Award size={20} />} label="المتوسط العام" value={summary?.averagePercent ? `${summary.averagePercent}%` : '—'} hint={`${num(summary?.gradedCount ?? 0)} واجبات مُصححة`} color="#065f46" />
-        <StatCard icon={<CheckCircle2 size={20} />} label="تسليماتي" value={num(summary?.submittedCount ?? 0)} color="#1e40af" />
-      </div>
+      <PageHeader title="لوحتي الدراسية" subtitle={summaryBits.join(' · ')} />
 
       {lastRead && (
-        <Card className="mt-6 flex flex-wrap items-center gap-4 p-5">
-          <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-accent/15 dark:text-accent">
-            <BookOpen size={20} />
+        <Card className="mb-6 flex flex-wrap items-center gap-3 px-5 py-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary dark:bg-accent/15 dark:text-accent" aria-hidden>
+            <BookOpen size={19} />
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-xs font-bold text-primary dark:text-accent">تابع القراءة</p>
-            <p className="truncate font-bold text-ink dark:text-white">{lastRead.bookTitle}</p>
-            <p className="truncate text-[13px] text-ink/55 dark:text-white/55">{lastRead.chapterTitle}</p>
+            <p className="truncate text-sm font-bold text-ink dark:text-white">{lastRead.bookTitle}</p>
+            <p className="truncate text-xs text-ink/55 dark:text-white/55">{lastRead.chapterTitle}</p>
           </div>
           <Link to={`/app/library/${lastRead.bookId}/read?chapter=${lastRead.chapterId}`}>
             <Button variant="accent">أكمل القراءة</Button>
@@ -288,52 +365,65 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
         </Card>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <Clock size={18} className="text-accent" /> واجبات بانتظارك
-          </h2>
-          <div className="space-y-2.5">
-            {pending.map((a) => (
-              <Link key={a.id} to="/app/assignments" className="flex items-center gap-3 rounded-xl bg-primary/[0.04] px-3.5 py-3 transition hover:bg-primary/[0.08] dark:bg-white/[0.04]">
-                <span className="h-9 w-1.5 rounded-full" style={{ backgroundColor: a.accentColor || '#7a1b3d' }} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink dark:text-white">{a.titleAr}</span>
-                  <span className="text-xs text-ink/50 dark:text-white/50">{a.courseTitle} · النهاية {num(a.maxScore)}</span>
-                </span>
-                <Badge color={a.dueAt < Date.now() ? '#dc2626' : '#b45309'}>{dueLabel(a.dueAt)}</Badge>
-              </Link>
-            ))}
-            {!pending.length && (
-              <p className="flex items-center gap-2 py-4 text-sm font-semibold text-success">
-                <CheckCircle2 size={17} /> رائع! لا توجد واجبات معلقة.
-              </p>
-            )}
-          </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="p-5 lg:col-span-2">
+          <SectionTitleRow action={<SectionLink to="/app/assignments">كل الواجبات</SectionLink>}>
+            واجبات بانتظارك
+          </SectionTitleRow>
+          {pending.length ? (
+            <div className="divide-y divide-ink/[0.06] dark:divide-white/[0.06]">
+              {pending.map((a) => {
+                const overdue = a.dueAt < Date.now();
+                return (
+                  <Link key={a.id} to="/app/assignments" className="group flex items-center gap-3 py-3 first:pt-1 last:pb-1">
+                    <span
+                      className="h-9 w-1.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: a.accentColor || '#7a1b3d' }}
+                      aria-hidden
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-ink transition-colors group-hover:text-primary dark:text-white dark:group-hover:text-accent">
+                        {a.titleAr}
+                      </span>
+                      <span className="block truncate text-xs text-ink/50 dark:text-white/50">
+                        {a.courseTitle} · النهاية {num(a.maxScore)}
+                      </span>
+                    </span>
+                    <Badge color={overdue ? '#dc2626' : '#b45309'}>{dueLabel(a.dueAt)}</Badge>
+                  </Link>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 py-2 text-sm font-semibold text-success">
+              <CheckCircle2 size={17} /> لا توجد واجبات معلّقة — أحسنت.
+            </p>
+          )}
         </Card>
 
         <Card className="p-5">
-          <h2 className="mb-4 flex items-center gap-2 font-extrabold text-ink dark:text-white">
-            <Award size={18} className="text-success" /> آخر الدرجات
-          </h2>
-          <div className="space-y-3">
-            {grades.map((g) => {
-              const pct = g.maxScore && g.score != null ? Math.round((g.score / g.maxScore) * 100) : 0;
-              return (
-                <div key={g.id}>
-                  <div className="mb-1 flex items-center justify-between text-[13px]">
-                    <span className="font-bold text-ink dark:text-white">{g.assignmentTitle}</span>
-                    <span className="num font-extrabold text-primary dark:text-accent">
-                      {g.score} / {g.maxScore} · {pct}%
+          <SectionTitleRow action={<SectionLink to="/app/grades">درجاتي</SectionLink>}>آخر الدرجات</SectionTitleRow>
+          {grades.length ? (
+            <div className="divide-y divide-ink/[0.06] dark:divide-white/[0.06]">
+              {grades.map((g) => {
+                const pct = g.maxScore && g.score != null ? Math.round((g.score / g.maxScore) * 100) : 0;
+                return (
+                  <div key={g.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-1 last:pb-1">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-ink dark:text-white">{g.assignmentTitle}</p>
+                      <p className="truncate text-xs text-ink/50 dark:text-white/50">{g.courseTitle}</p>
+                    </div>
+                    <span className="num shrink-0 text-sm font-bold text-ink dark:text-white">
+                      {g.score} / {g.maxScore}
+                      <span className="font-semibold text-ink/45 dark:text-white/45"> · {pct}%</span>
                     </span>
                   </div>
-                  <ProgressBar value={pct} color="#059669" />
-                  <p className="mt-1 truncate text-xs text-ink/45 dark:text-white/45">{g.courseTitle}</p>
-                </div>
-              );
-            })}
-            {!grades.length && <p className="py-4 text-center text-sm text-ink/45">لا توجد درجات بعد — سلّم أول واجب.</p>}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="py-2 text-sm text-ink/45 dark:text-white/45">لا توجد درجات بعد — سلّم أول واجب.</p>
+          )}
         </Card>
       </div>
     </div>
@@ -342,58 +432,53 @@ function StudentHome({ data, name }: { data: DashboardStats; name: string }) {
 
 /* ---------------- Parent ---------------- */
 
-function ParentHome({ data, name }: { data: DashboardStats; name: string }) {
+function ParentHome({ data }: { data: DashboardStats }) {
   const children = data.children || [];
+
   return (
     <div className="animate-fade-up">
-      <PageHeader title={`أهلاً ${name}`} subtitle="متابعة أكاديمية أبنائك: الدرجات والواجبات المعلقة" />
+      <PageHeader title="متابعة الأبناء" subtitle="حالة كل ابن: واجبات معلّقة ومتأخرات ومتوسط الدرجات" />
+
       {children.length ? (
-        <div className="grid gap-4 md:grid-cols-2">
-          {children.map((c) => (
-            <Card key={c.student.id} className="p-5">
-              <div className="mb-4 flex items-center gap-3">
-                <Avatar name={c.student.fullName} size={48} />
-                <div>
-                  <h2 className="font-extrabold text-ink dark:text-white">{c.student.fullName}</h2>
-                  <p className="num text-xs text-ink/50 dark:text-white/50" dir="ltr">{c.student.code || c.student.email}</p>
+        <Card>
+          <div className="divide-y divide-ink/[0.06] dark:divide-white/[0.06]">
+            {children.map((c) => (
+              <div key={c.student.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
+                <Avatar name={c.student.fullName} size={42} />
+                <div className="min-w-[140px] flex-1">
+                  <p className="truncate text-sm font-bold text-ink dark:text-white">{c.student.fullName}</p>
+                  <p className="num truncate text-xs text-ink/50 dark:text-white/50" dir="ltr">
+                    {c.student.code || c.student.email}
+                  </p>
                 </div>
-                {c.averagePercent > 0 && (
-                  <span className="ms-auto text-center">
-                    <span className="num block text-2xl font-extrabold text-success">{c.averagePercent}%</span>
-                    <span className="text-[11px] text-ink/45 dark:text-white/45">المتوسط</span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px] text-ink/65 dark:text-white/65">
+                  {c.averagePercent > 0 && (
+                    <span>
+                      المتوسط{' '}
+                      <b className="num text-ink dark:text-white">{c.averagePercent}%</b>
+                    </span>
+                  )}
+                  <span>
+                    <b className="num text-ink dark:text-white">{num(c.pendingCount)}</b> واجبات معلّقة
                   </span>
-                )}
+                  {c.overdueCount > 0 && <Badge color="#dc2626">{num(c.overdueCount)} متأخرة</Badge>}
+                </div>
+                <Link to="/app/grades">
+                  <Button variant="outline" className="min-h-[36px] px-3 py-1.5 text-xs">
+                    التفاصيل والدرجات
+                  </Button>
+                </Link>
               </div>
-              <div className="grid grid-cols-3 gap-2 text-center text-[13px]">
-                <div className="rounded-xl bg-primary/[0.05] py-2.5 dark:bg-white/[0.05]">
-                  <p className="num text-base font-extrabold text-ink dark:text-white">{num(c.coursesCount)}</p>
-                  <p className="text-ink/50 dark:text-white/50">كورس</p>
-                </div>
-                <div className="rounded-xl bg-primary/[0.05] py-2.5 dark:bg-white/[0.05]">
-                  <p className="num text-base font-extrabold text-ink dark:text-white">{num(c.submittedCount)}</p>
-                  <p className="text-ink/50 dark:text-white/50">تسليم</p>
-                </div>
-                <div className="rounded-xl bg-primary/[0.05] py-2.5 dark:bg-white/[0.05]">
-                  <p className="num text-base font-extrabold text-ink dark:text-white">{num(c.pendingCount)}</p>
-                  <p className="text-ink/50 dark:text-white/50">معلق</p>
-                </div>
-              </div>
-              {c.overdueCount > 0 && (
-                <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">
-                  تنبيه: توجد {num(c.overdueCount)} واجبات متأخرة لم تُسلّم بعد.
-                </p>
-              )}
-            </Card>
-          ))}
-        </div>
+            ))}
+          </div>
+        </Card>
       ) : (
-        <EmptyState icon={<Users size={28} />} title="لا يوجد أبناء مرتبطون بحسابك بعد" desc="تواصل مع إدارة المؤسسة لربط حسابك بأبنائك الطلاب." />
+        <EmptyState
+          icon={<Users size={28} />}
+          title="لا يوجد أبناء مرتبطون بحسابك بعد"
+          desc="تواصل مع إدارة المعهد لربط حسابك بأبنائك الطلاب."
+        />
       )}
-      <div className="mt-6">
-        <Link to="/app/grades">
-          <Button variant="outline">فتح صفحة متابعة الأبناء التفصيلية</Button>
-        </Link>
-      </div>
     </div>
   );
 }
