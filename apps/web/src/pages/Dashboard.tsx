@@ -31,6 +31,15 @@ import type { CourseEnrollmentStat, DashboardStats } from '../types';
  *  - Parent: per-child status rows (pending/overdue/average).
  */
 
+/** Arabic count agreement — forms: [واحد، اثنان، 3–10، 11+]. */
+function cnt(n: number, one: string, two: string, few: string, many: string) {
+  if (n === 1) return one;
+  if (n === 2) return two;
+  if (n === 0) return `0 ${few}`;
+  if (n >= 3 && n <= 10) return `${num(n)} ${few}`;
+  return `${num(n)} ${many}`;
+}
+
 export default function DashboardPage() {
   const { user, institute } = useAuth();
   const { data, loading, error } = useAsync<DashboardStats>(() => api('/dashboard/stats'), [user?.role]);
@@ -88,7 +97,7 @@ function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; s
       <table className="w-full min-w-[640px] text-sm">
         <thead>
           <tr className="border-b border-ink/10 text-xs text-ink/50 dark:border-white/10 dark:text-white/50">
-            <th className="py-2 pe-3 text-start font-semibold">الكورس</th>
+            <th className="py-1.5 pe-3 text-start font-semibold">الكورس</th>
             {showTeacher && <th className="px-3 py-2 text-start font-semibold">المدرّس</th>}
             <th className="px-3 py-2 text-start font-semibold">مسجّلون</th>
             <th className="px-3 py-2 text-start font-semibold">واجبات</th>
@@ -99,10 +108,10 @@ function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; s
         <tbody>
           {rows.map((c) => (
             <tr key={c.courseId} className="border-b border-ink/[0.06] last:border-0 dark:border-white/[0.06]">
-              <td className="py-2.5 pe-3">
+              <td className="py-2 pe-3">
                 <span className="flex items-center gap-2.5">
                   <span
-                    className="h-7 w-1.5 shrink-0 rounded-full"
+                    className="h-6 w-1 shrink-0 rounded-full opacity-80"
                     style={{ backgroundColor: c.accentColor || '#7a1b3d' }}
                     aria-hidden
                   />
@@ -121,7 +130,7 @@ function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; s
                 </span>
               </td>
               {showTeacher && (
-                <td className="px-3 py-2.5">
+                <td className="px-3 py-2">
                   {c.teacherName ? (
                     <span className="text-ink/75 dark:text-white/75">{c.teacherName}</span>
                   ) : (
@@ -129,16 +138,16 @@ function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; s
                   )}
                 </td>
               )}
-              <td className="num px-3 py-2.5 font-semibold text-ink/80 dark:text-white/80">{num(c.enrolledCount || 0)}</td>
-              <td className="num px-3 py-2.5 text-ink/80 dark:text-white/80">{num(c.assignmentsCount || 0)}</td>
-              <td className="px-3 py-2.5">
+              <td className="num px-3 py-2 font-semibold text-ink/80 dark:text-white/80">{num(c.enrolledCount || 0)}</td>
+              <td className="num px-3 py-2 text-ink/80 dark:text-white/80">{num(c.assignmentsCount || 0)}</td>
+              <td className="px-3 py-2">
                 {(c.pendingCount || 0) > 0 ? (
                   <span className="num font-bold text-red-600 dark:text-red-400">{num(c.pendingCount)}</span>
                 ) : (
                   <span className="num text-ink/40 dark:text-white/40">—</span>
                 )}
               </td>
-              <td className="py-2.5 ps-3 text-ink/70 dark:text-white/70">
+              <td className="py-2 ps-3 text-ink/70 dark:text-white/70">
                 {c.nextDueAt ? dueLabel(c.nextDueAt) : <span className="text-ink/40 dark:text-white/40">—</span>}
               </td>
             </tr>
@@ -152,7 +161,6 @@ function CourseOpsTable({ rows, showTeacher }: { rows: CourseEnrollmentStat[]; s
 /* ---------------- Admin / Manager ---------------- */
 
 function AdminHome({ data }: { data: DashboardStats }) {
-  const inst = data.institute;
   const courses = data.enrollmentsPerCourse || [];
   const isNew = (data.usersTotal || 0) <= 2 && (data.coursesTotal || 0) === 0;
 
@@ -178,8 +186,8 @@ function AdminHome({ data }: { data: DashboardStats }) {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title="نظرة تشغيلية"
-        subtitle={`${inst?.nameAr || ''} — ${num(data.studentsTotal)} طالباً · ${num(data.teachersTotal)} مدرسين ومعيدين · ${num(data.coursesTotal)} كورسات · ${num(data.booksTotal)} كتاباً في المكتبة`}
+        title="لوحة متابعة المعهد"
+        subtitle={`${cnt(data.studentsTotal, 'طالب واحد', 'طالبان', 'طلاب', 'طالباً')} · ${cnt(data.teachersTotal, 'مدرّس ومعيد واحد', 'مدرّسان ومعيدان', 'مدرسين ومعيدين', 'مدرساً ومعيداً')} · ${cnt(data.coursesTotal, 'كورس واحد', 'كورسان', 'كورسات', 'كورساً')} · ${cnt(data.booksTotal, 'كتاب واحد', 'كتابان', 'كتب', 'كتاباً')} في المكتبة`}
       />
 
       {isNew && (
@@ -225,14 +233,21 @@ function AdminHome({ data }: { data: DashboardStats }) {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid items-start gap-6 lg:grid-cols-3">
         <Card className="p-5 lg:col-span-2">
           <SectionTitleRow action={<SectionLink to="/app/courses">كل الكورسات</SectionLink>}>
             حالة الكورسات
           </SectionTitleRow>
           <CourseOpsTable rows={courses} showTeacher />
+          {courses.length > 0 && (
+            <p className="mt-4 border-t border-ink/10 pt-3 text-xs text-ink/55 dark:border-white/10 dark:text-white/55">
+              الإجمالي: {num(courses.reduce((s, c) => s + (c.enrolledCount || 0), 0))} مسجّلين ·{' '}
+              {num(courses.reduce((s, c) => s + (c.pendingCount || 0), 0))} بانتظار التصحيح
+            </p>
+          )}
         </Card>
 
+        <div className="space-y-6">
         <Card className="p-5">
           <SectionTitleRow action={<SectionLink to="/app/assignments">الواجبات</SectionLink>}>
             أقرب الاستحقاقات
@@ -252,9 +267,16 @@ function AdminHome({ data }: { data: DashboardStats }) {
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-ink dark:text-white">{a.titleAr}</span>
-                    <span className="block text-xs text-ink/50 dark:text-white/50">
-                      {a.courseTitle} · {num(a.submissionsCount || 0)} من {num(a.enrolledCount || 0)} سلّموا
-                    </span>
+                    <span className="block text-xs text-ink/50 dark:text-white/50">{a.courseTitle}</span>
+                    {(a.submissionsCount || 0) > 0 ? (
+                      <span className="block text-xs text-ink/50 dark:text-white/50">
+                        {num(a.submissionsCount || 0)} من {num(a.enrolledCount || 0)} سلّموا
+                      </span>
+                    ) : (
+                      <span className="block text-xs font-semibold text-red-600 dark:text-red-400">
+                        لا تسليمات بعد · {num(a.enrolledCount || 0)} مسجّلون
+                      </span>
+                    )}
                   </span>
                   <Badge color={a.dueAt < Date.now() ? '#dc2626' : '#b45309'}>{dueLabel(a.dueAt)}</Badge>
                 </span>
@@ -265,6 +287,31 @@ function AdminHome({ data }: { data: DashboardStats }) {
             )}
           </div>
         </Card>
+
+        <Card className="p-5">
+          <SectionTitleRow action={<SectionLink to="/app/users">المستخدمون</SectionLink>}>مجتمع المعهد</SectionTitleRow>
+          <div className="divide-y divide-ink/[0.06] dark:divide-white/[0.06]">
+            {[
+              { label: 'طلاب', n: data.usersByRole?.STUDENT || 0 },
+              { label: 'مدرسون', n: data.usersByRole?.TEACHER || 0 },
+              { label: 'معيدون', n: data.usersByRole?.TEACHING_ASSISTANT || 0 },
+              { label: 'إدارة أكاديمية', n: data.usersByRole?.ACADEMIC_MANAGER || 0 },
+              { label: 'أولياء أمور', n: data.usersByRole?.PARENT || 0 },
+            ].map((r) => (
+              <Link
+                key={r.label}
+                to="/app/users"
+                className="group flex items-center justify-between py-2 text-sm first:pt-0 last:pb-0"
+              >
+                <span className="font-semibold text-ink/75 transition-colors group-hover:text-primary dark:text-white/75 dark:group-hover:text-accent">
+                  {r.label}
+                </span>
+                <span className="num font-bold text-ink dark:text-white">{num(r.n)}</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+        </div>
       </div>
     </div>
   );
@@ -280,7 +327,7 @@ function TeacherHome({ data }: { data: DashboardStats }) {
     <div className="animate-fade-up">
       <PageHeader
         title="صندوق التصحيح"
-        subtitle={`${num(data.coursesTotal)} كورسات · ${num(data.pendingGrading)} تسليمات بانتظار التصحيح · ${num(data.gradedCount)} تم تصحيحها`}
+        subtitle={`${cnt(data.coursesTotal, 'كورس واحد', 'كورسان', 'كورسات', 'كورساً')} · ${cnt(data.pendingGrading, 'تسليم واحد بانتظار التصحيح', 'تسليمان بانتظار التصحيح', 'تسليمات بانتظار التصحيح', 'تسليماً بانتظار التصحيح')} · ${cnt(data.gradedCount, 'تسليم واحد مُصحَّح', 'تسليمان مُصحَّحان', 'تسليمات مُصحَّحة', 'تسليماً مُصححاً')}`}
       />
 
       <Card className="mb-6 p-5">
@@ -339,10 +386,12 @@ function StudentHome({ data }: { data: DashboardStats }) {
   })();
 
   const summaryBits = [
-    `${num(summary?.coursesCount || 0)} كورسات`,
-    `${num(summary?.pendingCount || 0)} واجبات معلّقة`,
+    cnt(summary?.coursesCount || 0, 'كورس واحد', 'كورسان', 'كورسات', 'كورساً'),
+    cnt(summary?.pendingCount || 0, 'واجب واحد معلّق', 'واجبان معلقان', 'واجبات معلّقة', 'واجباً معلقاً'),
   ];
-  if ((summary?.overdueCount || 0) > 0) summaryBits.push(`${num(summary!.overdueCount)} متأخرة`);
+  if ((summary?.overdueCount || 0) > 0) {
+    summaryBits.push(cnt(summary!.overdueCount, 'واجب واحد متأخر', 'واجبان متأخران', 'واجبات متأخرة', 'واجباً متأخراً'));
+  }
   if ((summary?.averagePercent || 0) > 0) summaryBits.push(`المتوسط ${summary!.averagePercent}%`);
 
   return (
